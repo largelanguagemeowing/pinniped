@@ -14,6 +14,8 @@
     "preview": "vite preview",
     "test:e2e": "playwright test",
     "test:unit": "vitest run",
+    "bench:upload": "vitest run -c vitest.bench.config.ts --disableConsoleIntercept",
+    "bench:upload:browser": "node tests/bench/browser/uploadPathBrowser.mjs",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:report": "playwright show-report",
     "lint": "npm run check:eslint && npm run check:prettier",
