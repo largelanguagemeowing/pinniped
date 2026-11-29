@@ -20,13 +20,14 @@ import { getHomeRoomPath } from '../../pages/pathUtils';
 
 type CreateChatProps = {
   defaultUserId?: string;
+  encryption: boolean;
+  onEncryptionChange: (encryption: boolean) => void;
 };
-export function CreateChat({ defaultUserId }: CreateChatProps) {
+export function CreateChat({ defaultUserId, encryption, onEncryptionChange }: CreateChatProps) {
   const mx = useMatrixClient();
   const alive = useAlive();
   const navigate = useNavigate();
 
-  const [encryption, setEncryption] = useState(true);
   const [version, setVersion] = useState(DEFAULT_DIRECT_ROOM_VERSION);
   const [invalidUserId, setInvalidUserId] = useState(false);
 
@@ -111,7 +112,7 @@ export function CreateChat({ defaultUserId }: CreateChatProps) {
               <Switch
                 variant="Primary"
                 value={encryption}
-                onChange={setEncryption}
+                onChange={onEncryptionChange}
                 disabled={disabled}
               />
             }
