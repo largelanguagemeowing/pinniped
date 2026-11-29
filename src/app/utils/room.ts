@@ -28,6 +28,7 @@ import { isGifVideoContent } from '../../types/matrix/common';
 import { getEventTimeline, getFirstLinkedTimeline } from './timeline';
 import { getPollQuestion, isPollStartType } from './poll';
 import { stripUnsafeTextChars } from './sanitize';
+import { isMediaMsgType } from './mediaCaption';
 import {
   IRoomCreateContent,
   Membership,
@@ -586,7 +587,8 @@ export const canEditEvent = (mx: MatrixClient, mEvent: MatrixEvent) => {
     mEvent.getType() === MessageEvent.RoomMessage &&
     (content.msgtype === MsgType.Text ||
       content.msgtype === MsgType.Emote ||
-      content.msgtype === MsgType.Notice)
+      content.msgtype === MsgType.Notice ||
+      isMediaMsgType(content.msgtype))
   );
 };
 

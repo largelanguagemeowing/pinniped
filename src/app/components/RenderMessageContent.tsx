@@ -38,6 +38,7 @@ import { getOoyeGifVideoUrl, parseOoyeGif } from '../utils/ooye';
 import { IImageContent } from '../../types/matrix/common';
 import { isMediaAutoEmbedUrl } from '../utils/mediaAutoEmbed';
 import { isDirectGifUrl } from '../utils/directGif';
+import { hasMediaCaption } from '../utils/mediaCaption';
 import { settingsAtom } from '../state/settings';
 import { getHostToAllow, isOoyeMediaUrl } from '../utils/ooyeMedia';
 import { useSetting } from '../state/hooks/settings';
@@ -147,10 +148,10 @@ export function RenderMessageContent({
   };
   const renderCaption = () => {
     const content: IImageContent = getContent();
-    if (content.filename && content.filename !== content.body) {
+    if (hasMediaCaption(content)) {
       return (
         <MText
-          style={{ marginTop: config.space.S200 }}
+          style={{ marginBottom: config.space.S200 }}
           edited={edited}
           content={content}
           renderBody={(props) => (
@@ -167,6 +168,14 @@ export function RenderMessageContent({
     }
     return null;
   };
+
+  // The caption goes above the media, as in a chat message with an attachment.
+  const withCaption = (media: ReactNode) => (
+    <>
+      {renderCaption()}
+      {media}
+    </>
+  );
 
   const renderFile = () => (
     <>
@@ -200,7 +209,6 @@ export function RenderMessageContent({
         )}
         outlined={outlineAttachment}
       />
-      {renderCaption()}
     </>
   );
 
@@ -280,85 +288,76 @@ export function RenderMessageContent({
   }
 
   if (msgType === MsgType.Image) {
-    return (
-      <>
-        <MImage
-          content={getContent()}
-          renderImageContent={(props) => (
-            <ImageContent
-              {...props}
-              style={fill ? { width: '100%', height: '100%' } : undefined}
-              autoPlay={mediaAutoLoad}
-              renderImage={(p) => (
-                <Image
-                  {...p}
-                  loading="lazy"
-                  style={fill ? { width: '100%', height: '100%', objectFit: 'cover' } : undefined}
-                />
-              )}
-              renderViewer={(p) => <ImageViewer {...p} />}
-            />
-          )}
-          outlined={outlineAttachment}
-          fill={fill}
-        />
-        {renderCaption()}
-      </>
+    return withCaption(
+      <MImage
+        content={getContent()}
+        renderImageContent={(props) => (
+          <ImageContent
+            {...props}
+            style={fill ? { width: '100%', height: '100%' } : undefined}
+            autoPlay={mediaAutoLoad}
+            renderImage={(p) => (
+              <Image
+                {...p}
+                loading="lazy"
+                style={fill ? { width: '100%', height: '100%', objectFit: 'cover' } : undefined}
+              />
+            )}
+            renderViewer={(p) => <ImageViewer {...p} />}
+          />
+        )}
+        outlined={outlineAttachment}
+        fill={fill}
+      />
     );
   }
 
   if (msgType === MsgType.Video) {
-    return (
-      <>
-        <MVideo
-          content={getContent()}
-          renderAsFile={renderFile}
-          renderVideoContent={({ body, info, gifLike, ...props }) => (
-            <VideoContent
-              body={body}
-              info={info}
-              {...props}
-              autoPlay={gifLike ? (mediaAutoLoad ?? false) : false}
-              renderThumbnail={
-                mediaAutoLoad
-                  ? () => (
-                      <ThumbnailContent
-                        info={info}
-                        renderImage={(src) => (
-                          <Image alt={body} title={body} src={src} loading="lazy" />
-                        )}
-                      />
-                    )
-                  : undefined
-              }
-              renderVideo={(p) => <VideoPlayer {...p} playback={gifLike ? 'gif' : 'video'} />}
-            />
-          )}
-          outlined={outlineAttachment}
-        />
-        {renderCaption()}
-      </>
+    return withCaption(
+      <MVideo
+        content={getContent()}
+        renderAsFile={renderFile}
+        renderVideoContent={({ body, info, gifLike, ...props }) => (
+          <VideoContent
+            body={body}
+            info={info}
+            {...props}
+            autoPlay={gifLike ? (mediaAutoLoad ?? false) : false}
+            renderThumbnail={
+              mediaAutoLoad
+                ? () => (
+                    <ThumbnailContent
+                      info={info}
+                      renderImage={(src) => (
+                        <Image alt={body} title={body} src={src} loading="lazy" />
+                      )}
+                    />
+                  )
+                : undefined
+            }
+            renderVideo={(p) => <VideoPlayer {...p} playback={gifLike ? 'gif' : 'video'} />}
+          />
+        )}
+        outlined={outlineAttachment}
+      />
     );
   }
 
   if (msgType === MsgType.Audio) {
-    return (
-      <>
-        <MAudio
-          content={getContent()}
-          renderAsFile={renderFile}
-          renderAudioContent={(props) => (
-            <AudioContent {...props} renderMediaControl={(p) => <MediaControl {...p} />} />
-          )}
-          outlined={outlineAttachment}
-        />
-        {renderCaption()}
-      </>
+    return withCaption(
+      <MAudio
+        content={getContent()}
+        renderAsFile={renderFile}
+        renderAudioContent={(props) => (
+          <AudioContent {...props} renderMediaControl={(p) => <MediaControl {...p} />} />
+        )}
+        outlined={outlineAttachment}
+      />
     );
   }
 
   if (msgType === MsgType.File) {
-    return renderFile();
+    return withCaption(renderFile());
   }
 
   if (msgType === MsgType.Location) {

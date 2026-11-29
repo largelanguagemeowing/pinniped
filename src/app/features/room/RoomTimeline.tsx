@@ -87,6 +87,7 @@ import {
   getMemberDisplayName,
   getReactionContent,
 } from '../../utils/room';
+import { hasMediaCaption } from '../../utils/mediaCaption';
 import { useSetting } from '../../state/hooks/settings';
 import { MessageLayout, settingsAtom } from '../../state/settings';
 import { EventRendererOpts, useMatrixEventRenderer } from '../../hooks/useMatrixEventRenderer';
@@ -1287,10 +1288,9 @@ export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimeli
         // filename. It renders as a normal text message, above the grid.
         const groupCaptionContent = (() => {
           if (attachmentGroup.length < 2) return undefined;
-          const content = attachmentGroup[0].getContent();
-          if (typeof content.filename !== 'string' || content.filename === content.body) {
-            return undefined;
-          }
+          // attachmentGroup[0] is mEvent, so its edit applies.
+          const content: IContent = getContent();
+          if (!hasMediaCaption(content)) return undefined;
           return {
             msgtype: MsgType.Text,
             body: content.body,
@@ -1304,7 +1304,7 @@ export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimeli
             displayName={senderDisplayName}
             msgType={MsgType.Text}
             ts={mEvent.getTs()}
-            edited={false}
+            edited={!!editedEvent}
             getContent={(() => groupCaptionContent) as GetContentCallback}
             mediaAutoLoad={mediaAutoLoad}
             urlPreview={showUrlPreview}

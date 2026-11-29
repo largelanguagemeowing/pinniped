@@ -53,6 +53,7 @@ import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
 import { useMatrixClient } from '../../../hooks/useMatrixClient';
 import { getEditedEvent, getMentionContent, trimReplyFromFormattedBody } from '../../../utils/room';
 import { mobileOrTablet } from '../../../utils/user-agent';
+import { hasMediaCaption, isMediaMsgType, withMediaCaption } from '../../../utils/mediaCaption';
 import { sendRoomMessage } from '../msgContent';
 import { useComposingCheck } from '../../../hooks/useComposingCheck';
 import { useEmojiShortcodeMap } from '../../../hooks/useEmojiShortcodeMap';
@@ -86,18 +87,25 @@ export const MessageEditor = as<'div', MessageEditorProps>(
       }
     }, [editor, emojiShortcodeMap]);
 
-    const getPrevBodyAndFormattedBody = useCallback((): [
-      string | undefined,
-      string | undefined,
-      IMentions | undefined,
-    ] => {
+    const getPrevContent = useCallback((): IContent => {
       const evtId = mEvent.getId()!;
       const evtTimeline = room.getTimelineForEvent(evtId);
       const editedEvent =
         evtTimeline && getEditedEvent(evtId, mEvent, evtTimeline.getTimelineSet());
 
-      const content: IContent = editedEvent?.getContent()['m.new_content'] ?? mEvent.getContent();
+      return editedEvent?.getContent()['m.new_content'] ?? mEvent.getContent();
+    }, [room, mEvent]);
+
+    // Of a media message only the caption is edited; a file without one starts empty.
+    const getPrevBodyAndFormattedBody = useCallback((): [
+      string | undefined,
+      string | undefined,
+      IMentions | undefined,
+    ] => {
+      const content = getPrevContent();
       const { body, formatted_body: customHtml }: Record<string, unknown> = content;
+      const editsCaption = isMediaMsgType(content.msgtype);
+      if (editsCaption && !hasMediaCaption(content)) return [undefined, undefined, undefined];
 
       const mMentions: IMentions | undefined = content['m.mentions'];
 
@@ -106,7 +114,7 @@ export const MessageEditor = as<'div', MessageEditorProps>(
         typeof customHtml === 'string' ? customHtml : undefined,
         mMentions,
       ];
-    }, [room, mEvent]);
+    }, [getPrevContent]);
 
     const [saveState, save] = useAsyncCallback(
       useCallback(async () => {
@@ -121,7 +129,11 @@ export const MessageEditor = as<'div', MessageEditorProps>(
 
         const [prevBody, prevCustomHtml, prevMentions] = getPrevBodyAndFormattedBody();
 
-        if (plainText === '') return undefined;
+        const prevContent = getPrevContent();
+        const isMedia = isMediaMsgType(prevContent.msgtype);
+
+        // An emptied caption removes it; a text message cannot be emptied.
+        if (plainText === '' && !(isMedia && prevBody)) return undefined;
         if (prevBody) {
           if (prevCustomHtml && trimReplyFromFormattedBody(prevCustomHtml) === customHtml) {
             return undefined;
@@ -135,10 +147,12 @@ export const MessageEditor = as<'div', MessageEditorProps>(
           }
         }
 
-        const newContent: IContent = {
-          msgtype: mEvent.getContent().msgtype,
-          body: plainText,
-        };
+        const newContent: IContent = isMedia
+          ? withMediaCaption(prevContent, plainText === '' ? undefined : plainText)
+          : {
+              msgtype: mEvent.getContent().msgtype,
+              body: plainText,
+            };
 
         const mentionData = getMentions(mx, roomId, editor);
 
@@ -149,14 +163,14 @@ export const MessageEditor = as<'div', MessageEditorProps>(
         const mMentions = getMentionContent(Array.from(mentionData.users), mentionData.room);
         newContent['m.mentions'] = mMentions;
 
-        if (!customHtmlEqualsPlainText(customHtml, plainText)) {
+        if (plainText !== '' && !customHtmlEqualsPlainText(customHtml, plainText)) {
           newContent.format = 'org.matrix.custom.html';
           newContent.formatted_body = customHtml;
         }
 
         const content: IContent = {
           ...newContent,
-          body: `* ${plainText}`,
+          body: `* ${newContent.body}`,
           'm.new_content': newContent,
           'm.relates_to': {
             event_id: mEvent.getId(),
@@ -165,7 +179,7 @@ export const MessageEditor = as<'div', MessageEditorProps>(
         };
 
         return sendRoomMessage(mx, roomId, content);
-      }, [mx, editor, roomId, mEvent, getPrevBodyAndFormattedBody])
+      }, [mx, editor, roomId, mEvent, getPrevContent, getPrevBodyAndFormattedBody])
     );
 
     const handleSave = useCallback(() => {
