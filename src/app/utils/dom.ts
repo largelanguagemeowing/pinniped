@@ -57,6 +57,9 @@ export const getFilesFromFileList = (fileList: FileList): File[] => {
   return files;
 };
 
+// a bare `*` is no valid accept token; a dialog without the attribute offers every file
+const isAnyFile = (accept: string) => accept === '*' || accept === '*/*';
+
 export const selectFile = <M extends boolean | undefined = undefined>(
   accept: string,
   multiple?: M
@@ -64,21 +67,27 @@ export const selectFile = <M extends boolean | undefined = undefined>(
   new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
-    if (accept) input.accept = accept;
+    input.hidden = true;
+    if (accept && !isAnyFile(accept)) input.accept = accept;
     if (multiple) input.multiple = true;
 
-    const changeHandler = () => {
-      const fileList = input.files;
-      if (!fileList) {
-        resolve(undefined);
-      } else {
-        const files: File[] = getFilesFromFileList(fileList);
-        resolve((multiple ? files : files[0]) as FilesOrFile<M>);
-      }
-      input.removeEventListener('change', changeHandler);
+    const finish = (files: File[]) => {
+      input.remove();
+      if (files.length === 0) resolve(undefined);
+      else resolve((multiple ? files : files[0]) as FilesOrFile<M>);
     };
 
-    input.addEventListener('change', changeHandler);
+    input.addEventListener(
+      'change',
+      () => finish(input.files ? getFilesFromFileList(input.files) : []),
+      {
+        once: true,
+      }
+    );
+    input.addEventListener('cancel', () => finish([]), { once: true });
+    // iOS Safari garbage collects an input that is not in the document while its dialog is open,
+    // and the change event never arrives
+    document.body.append(input);
     input.click();
   });
 
