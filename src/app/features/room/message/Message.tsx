@@ -62,7 +62,7 @@ import {
 import { getMxIdLocalPart, mxcUrlToHttp } from '../../../utils/matrix';
 import { MessageLayout, MessageSpacing } from '../../../state/settings';
 import { useMatrixClient } from '../../../hooks/useMatrixClient';
-import { isHighlightForUser } from '../../../utils/pushHighlight';
+import { useHighlightForUser } from '../../../hooks/useHighlightForUser';
 import { useMessageShield } from '../../../hooks/useMessageShield';
 import { useRecentEmoji } from '../../../hooks/useRecentEmoji';
 import * as css from './styles.css';
@@ -803,6 +803,7 @@ export const Message = as<'div', MessageProps>(
     ref
   ) => {
     const mx = useMatrixClient();
+    const mentioned = useHighlightForUser(mx, mEvent);
     const useAuthentication = useMediaAuthentication();
     const senderId = mEvent.getSender() ?? '';
     const exportAnchor = useExportAnchor(mEvent.getId());
@@ -1074,7 +1075,7 @@ export const Message = as<'div', MessageProps>(
         space={messageSpacing}
         collapse={collapsed}
         interactive
-        mentioned={isHighlightForUser(mx, mEvent)}
+        mentioned={mentioned}
         highlight={highlight}
         selected={!!menuAnchor || !!emojiBoardAnchor}
         data-event-id={mEvent.getId()}
