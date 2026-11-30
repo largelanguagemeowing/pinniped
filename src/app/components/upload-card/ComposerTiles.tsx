@@ -83,11 +83,11 @@ type ComposerTilesProps = {
   setMetadata: (tile: ReadyTile, metadata: TUploadMetadata) => void;
   onRemove: (tile: TComposerTile) => void;
 };
-/** Every tile is keyed by its id, so removing one leaves the others' uploads untouched. */
+/** Every tile is keyed by its id, so removing one leaves the others untouched, in the order they were picked. */
 export function ComposerTiles({ tiles, setMetadata, onRemove }: ComposerTilesProps) {
   return (
     <>
-      {[...tiles].reverse().map((tile) => {
+      {tiles.map((tile) => {
         switch (tile.status) {
           case ComposerTileStatus.Preparing:
             return <PreparingTileCard key={tile.id} tile={tile} onRemove={() => onRemove(tile)} />;
@@ -97,7 +97,6 @@ export function ComposerTiles({ tiles, setMetadata, onRemove }: ComposerTilesPro
             return (
               <UploadCardRenderer
                 key={tile.id}
-                isEncrypted={!!tile.item.encInfo}
                 fileItem={tile.item}
                 setMetadata={(_item, metadata) => setMetadata(tile, metadata)}
                 onRemove={() => onRemove(tile)}

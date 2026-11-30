@@ -9,6 +9,8 @@ import {
   TComposerTile,
   createTileId,
 } from '../../src/app/state/room/composerTiles';
+import { roomUploadAtomFamily } from '../../src/app/state/room/roomInputDrafts';
+import { UploadFailure } from '../../src/app/utils/uploadFailure';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -49,22 +51,6 @@ vi.mock('../../src/app/utils/matrix', async (importOriginal) => ({
     });
   },
 }));
-
-// a tile that starts showing another file than it was created for was reused by index
-const rebound = vi.hoisted(() => [] as string[]);
-vi.mock('../../src/app/state/upload', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/app/state/upload')>();
-  const { useRef } = await import('react');
-  return {
-    ...actual,
-    useBindUploadAtom: (...args: Parameters<typeof actual.useBindUploadAtom>) => {
-      const bound = actual.useBindUploadAtom(...args);
-      const first = useRef(bound.upload.file);
-      if (first.current !== bound.upload.file) rebound.push(bound.upload.file.name);
-      return bound;
-    },
-  };
-});
 
 const readyTile = (name: string): TComposerTile => {
   const file = new File(['xxxx'], name, { type: 'text/plain' });
@@ -109,35 +95,52 @@ const startedNames = () => uploads.started.map((u) => u.file.name);
 
 beforeEach(() => {
   uploads.started.length = 0;
-  rebound.length = 0;
 });
 
 afterEach(() => {
   act(() => mounted.splice(0).forEach((renderer) => renderer.unmount()));
 });
 
+const fileOf = (tile: TComposerTile) =>
+  (tile.status === ComposerTileStatus.Ready ? tile.item.file : undefined)!;
+const failUpload = (tile: TComposerTile) =>
+  store.set(roomUploadAtomFamily(fileOf(tile)), {
+    error: { message: 'connection lost' } as UploadFailure,
+  });
+
 describe('ComposerTiles', () => {
-  it('keeps each tile bound to its own file when another tile is removed', () => {
+  it('starts no upload itself: that happens when a file is ready, not when its tile is shown', () => {
+    mount([readyTile('a'), readyTile('b')]);
+    expect(uploads.started).toHaveLength(0);
+  });
+
+  it('shows no progress for a file that is on its way', () => {
+    const tile = readyTile('a');
+    const renderer = mount([tile]);
+    act(() => {
+      store.set(roomUploadAtomFamily(fileOf(tile)), { promise: new Promise(() => undefined) });
+      store.set(roomUploadAtomFamily(fileOf(tile)), { progress: { loaded: 1, total: 4 } });
+    });
+    expect(renderer.root.findAll((node) => node.children.includes('25%'))).toHaveLength(0);
+    expect(buttons(renderer, 'Retry Upload')).toHaveLength(0);
+  });
+
+  it('removes only the tile asked for', () => {
     const tiles = [readyTile('a'), readyTile('b'), readyTile('c')];
     const renderer = mount(tiles);
-    expect(startedNames().sort()).toEqual(['a', 'b', 'c']);
+    expect(buttons(renderer, 'Remove File')).toHaveLength(3);
 
     act(() => {
       removeTile(tiles[2]);
     });
-    expect(rebound).toEqual([]);
-    expect(startedNames().sort()).toEqual(['a', 'b', 'c']);
     expect(buttons(renderer, 'Remove File')).toHaveLength(2);
   });
 
   it('keeps an upload that failed retryable and removable', () => {
     const tiles = [readyTile('a'), readyTile('b')];
     const renderer = mount(tiles);
-    const failing = uploads.started.find((u) => u.file.name === 'a')!;
 
-    act(() => {
-      failing.fail('connection lost');
-    });
+    act(() => failUpload(tiles[0]));
     const retry = buttons(renderer, 'Retry Upload');
     expect(retry).toHaveLength(1);
     expect(buttons(renderer, 'Remove File')).toHaveLength(2);
@@ -146,26 +149,17 @@ describe('ComposerTiles', () => {
       retry[0].props.onClick();
     });
     // only the failed file starts again
-    expect(startedNames().sort()).toEqual(['a', 'a', 'b']);
-  });
-
-  it('shows how far an upload is, as a percent of its file', () => {
-    const renderer = mount([readyTile('a')]);
-    act(() => {
-      uploads.started[0].progress(1);
-    });
-    expect(renderer.root.findAll((node) => node.children.includes('25%'))).not.toHaveLength(0);
+    expect(startedNames()).toEqual(['a']);
   });
 
   it('marks a failed tile so its controls stay visible without hover', () => {
-    const renderer = mount([readyTile('a'), readyTile('b')]);
+    const tiles = [readyTile('a'), readyTile('b')];
+    const renderer = mount(tiles);
     const failedMarks = () =>
       renderer.root.findAll((node) => node.type === 'div' && node.props['data-failed'] === true);
     expect(failedMarks()).toHaveLength(0);
 
-    act(() => {
-      uploads.started[0].fail('connection lost');
-    });
+    act(() => failUpload(tiles[0]));
     expect(failedMarks()).toHaveLength(1);
   });
 

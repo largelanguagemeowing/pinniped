@@ -98,6 +98,8 @@ import { useDecryptedRelation } from '../../hooks/useDecryptedRelation';
 import { useMemberEventParser } from '../../hooks/useMemberEventParser';
 import * as customHtmlCss from '../../styles/CustomHtml.css';
 import { RoomIntro } from '../../components/room-intro';
+import { PendingSends } from './PendingSends';
+import { roomIdToPendingSendsAtomFamily } from '../../state/room/pendingSends';
 import {
   getIntersectionObserverEntry,
   useIntersectionObserver,
@@ -944,6 +946,13 @@ export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimeli
         scrollToBottom(scrollEl, scrollToBottomRef.current.smooth ? 'smooth' : 'instant');
     }
   }, [scrollToBottomCount]);
+
+  // a file send that left the composer shows up at the end of the timeline
+  const pendingSendCount = useAtomValue(roomIdToPendingSendsAtomFamily(room.roomId)).length;
+  useLayoutEffect(() => {
+    const scrollEl = scrollRef.current;
+    if (pendingSendCount > 0 && scrollEl && atBottomRef.current) scrollToBottom(scrollEl);
+  }, [pendingSendCount]);
 
   // scroll out of view msg editor in view.
   useEffect(() => {
@@ -2309,6 +2318,28 @@ export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimeli
                 </MessageBase>
               </>
             ))}
+          {liveTimelineLinked && rangeAtEnd && (
+            <PendingSends
+              room={room}
+              messageLayout={messageLayout}
+              messageSpacing={messageSpacing}
+              hour24Clock={hour24Clock}
+              dateFormatString={dateFormatString}
+              renderCaption={(caption) => (
+                <RenderMessageContent
+                  displayName={mx.getUserId() ?? ''}
+                  msgType={MsgType.Text}
+                  ts={Date.now()}
+                  edited={false}
+                  getContent={(() => caption) as GetContentCallback}
+                  mediaAutoLoad={mediaAutoLoad}
+                  urlPreview={false}
+                  htmlReactParserOptions={htmlReactParserOptions}
+                  linkifyOpts={linkifyOpts}
+                />
+              )}
+            />
+          )}
           <span ref={atBottomAnchorRef} />
         </Box>
       </Scroll>

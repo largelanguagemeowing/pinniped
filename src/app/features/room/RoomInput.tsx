@@ -28,7 +28,6 @@ import {
   OverlayCenter,
   PopOut,
   RectCords,
-  Scroll,
   Spinner,
   Text,
   Tooltip,
@@ -88,39 +87,30 @@ import {
   roomIdToMsgDraftAtomFamily,
   roomIdToReplyDraftAtomFamily,
   roomIdToUploadItemsAtomFamily,
-  roomUploadAtomFamily,
 } from '../../state/room/roomInputDrafts';
 import { ComposerTiles } from '../../components/upload-card';
-import {
-  ComposerTileStatus,
-  ReadyTile,
-  TComposerTile,
-  getReadyItems,
-} from '../../state/room/composerTiles';
+import { ComposerTileStatus, ReadyTile, TComposerTile } from '../../state/room/composerTiles';
 import { prepareUploadFiles } from './prepareUploadFiles';
 import { stripMetadata } from '../../utils/stripMetadata';
 import { describeSendGate, getSendGate } from './sendGate';
-import { getUploadTotals } from './uploadProgress';
-import { buildUploadContents, describeLeftBehind, getLeftBehind } from './sendUploads';
-import { useMediaConfig } from '../../hooks/useMediaConfig';
+import { describeLeftBehind, getLeftBehind } from './sendUploads';
+import { runPendingSend } from './pendingSend';
+import { usePendingSendContext } from '../../hooks/usePendingSendContext';
 import {
-  UploadBoard,
-  UploadBoardContent,
-  UploadBoardImperativeHandlers,
-  UploadBoardProgress,
-  UploadBoardSender,
-} from '../../components/upload-board';
-import { UploadSuccess, createUploadFamilyObserverAtom } from '../../state/upload';
+  PendingSend,
+  createPendingSendId,
+  roomIdToPendingSendsAtomFamily,
+} from '../../state/room/pendingSends';
+import { discardItemUpload, startItemUpload } from '../../state/room/uploadRunner';
+import { useMediaConfig } from '../../hooks/useMediaConfig';
+import { UploadBoard } from '../../components/upload-board';
 import { getImageUrlBlob, loadImageElement } from '../../utils/dom';
-import { randomStr } from '../../utils/common';
 import { useSetting } from '../../state/hooks/settings';
 import { settingsAtom } from '../../state/settings';
 import {
   getImageMsgContent,
   getVideoMsgContent,
-  getUploadMsgContent,
   addReplyRelation,
-  getUploadMessages,
   sendRoomMessage,
   sendRoomSticker,
 } from './msgContent';
@@ -143,7 +133,6 @@ import { usePowerLevelTags } from '../../hooks/usePowerLevelTags';
 import { useComposingCheck } from '../../hooks/useComposingCheck';
 import { PollCreator, PollIcon } from '../../components/poll';
 import { stopPropagation } from '../../utils/keyboard';
-import { UploadPrepareError } from '../../utils/uploadFailure';
 import { storeMsgDraft } from '../../state/room/msgDraftStore';
 
 const gifIconStyles: CSSProperties = {
@@ -202,18 +191,9 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
       legacyUsernameColor || direct ? colorMXID(replyUserID ?? '') : replyPowerColor;
 
     const [selectedFiles, setSelectedFiles] = useAtom(roomIdToUploadItemsAtomFamily(roomId));
-    const uploadFamilyObserverAtom = useMemo(
-      () =>
-        createUploadFamilyObserverAtom(
-          roomUploadAtomFamily,
-          getReadyItems(selectedFiles).map((f) => f.file)
-        ),
-      [selectedFiles]
-    );
-    const uploadStates = useAtomValue(uploadFamilyObserverAtom);
-    const sendGate = getSendGate(selectedFiles, uploadStates);
+    const pendingSendContext = usePendingSendContext(roomId);
+    const sendGate = getSendGate(selectedFiles);
     const sendWaitReason = describeSendGate(sendGate);
-    const uploadBoardHandlers = useRef<UploadBoardImperativeHandlers>(undefined);
 
     const imagePackRooms: Room[] = useImagePackRooms(roomId, roomToParents);
     const emojiShortcodeMap = useEmojiShortcodeMap(imagePackRooms);
@@ -254,10 +234,15 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
     const tileList = useMemo(
       () => ({
         put: (tiles: TComposerTile[]) => setSelectedFiles({ type: 'PUT', item: tiles }),
-        replace: (from: TComposerTile, to: TComposerTile) =>
-          setSelectedFiles({ type: 'REPLACE', item: from, replacement: to }),
+        replace: (from: TComposerTile, to: TComposerTile) => {
+          // a tile removed while its file was prepared has nothing to upload
+          if (!store.get(roomIdToUploadItemsAtomFamily(roomId)).includes(from)) return;
+          setSelectedFiles({ type: 'REPLACE', item: from, replacement: to });
+          // the upload starts in the background so that a send finds it already under way
+          if (to.status === ComposerTileStatus.Ready) startItemUpload(mx, store, to.item);
+        },
       }),
-      [setSelectedFiles]
+      [mx, store, roomId, setSelectedFiles]
     );
     const uploadLimit = useMediaConfig()['m.upload.size'] || undefined;
     const handleFiles = useCallback(
@@ -314,57 +299,48 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
       (tiles: TComposerTile[]) => {
         setSelectedFiles({ type: 'DELETE', item: tiles });
         tiles.forEach((tile) => {
-          if (tile.status === ComposerTileStatus.Ready) roomUploadAtomFamily.remove(tile.item.file);
+          if (tile.status === ComposerTileStatus.Ready) discardItemUpload(mx, store, tile.item);
         });
       },
-      [setSelectedFiles]
+      [mx, store, setSelectedFiles]
     );
 
-    const handleSendUpload = async (uploads: UploadSuccess[], caption?: IContent) => {
-      // Contents are built while the tiles are still there, so a file that cannot be built stays
-      // visible with its error instead of vanishing from the composer.
-      const { built, failed } = await buildUploadContents(
-        uploads,
+    // The files leave the composer at once and go on uploading behind the timeline's pending
+    // message; the messages are sent when the last upload is done.
+    const queueFileSend = useCallback(
+      (caption?: IContent) => {
+        const ready = selectedFiles.filter(
+          (tile): tile is ReadyTile => tile.status === ComposerTileStatus.Ready
+        );
+        if (ready.length === 0) return;
+        const pending: PendingSend = {
+          id: createPendingSendId(),
+          tiles: ready,
+          caption,
+          replyDraft,
+          ts: Date.now(),
+          failure: undefined,
+        };
+        store.set(roomIdToPendingSendsAtomFamily(roomId), { type: 'PUT', item: pending });
+        setSelectedFiles({ type: 'DELETE', item: ready });
+        setSendError(describeLeftBehind(getLeftBehind(selectedFiles, ready)));
+        setReplyDraft(undefined);
+        runPendingSend(pendingSendContext, pending.id);
+      },
+      [
         selectedFiles,
-        getUploadMsgContent.bind(undefined, mx)
-      );
-      failed.forEach(({ tile, name, message }) => {
-        if (!tile) return;
-        store.set(roomUploadAtomFamily(tile.item.file), {
-          error: new UploadPrepareError(name, message),
-        });
-      });
-      handleRemoveTiles(built.map(({ tile }) => tile));
-      const outgoing = getUploadMessages({
-        files: built.map(({ content }) => content),
-        caption,
-        groupId: built.length > 1 ? randomStr(16) : undefined,
         replyDraft,
-      });
-      const sendResults = await Promise.allSettled(
-        outgoing.map((content) => sendRoomMessage(mx, roomId, content))
-      );
-      setSendError(
-        [
-          describeLeftBehind(
-            getLeftBehind(
-              selectedFiles,
-              built.map(({ tile }) => tile)
-            )
-          ),
-          sendResults.some((result) => result.status === 'rejected')
-            ? SEND_FAILURE_MESSAGE
-            : undefined,
-        ]
-          .filter(Boolean)
-          .join(' ') || undefined
-      );
-      setReplyDraft(undefined);
-    };
+        store,
+        roomId,
+        setSelectedFiles,
+        setReplyDraft,
+        pendingSendContext,
+      ]
+    );
 
     const submit = useCallback(() => {
-      // The caption, the files and the reply go out together once every file is up; sending now
-      // would send the caption alone and leave the files behind without it.
+      // The caption, the files and the reply go out together; a file still being prepared has no
+      // upload to wait for yet, so sending now would leave it behind.
       if (sendGate.kind !== 'ready') return;
       const commandName = getBeginCommand(editor);
       let plainText = toPlainText(editor.children, true).trim();
@@ -395,7 +371,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
         plainText = `${UNFLIP} ${plainText}`;
         customHtml = `${UNFLIP} ${customHtml}`;
       } else if (commandName) {
-        uploadBoardHandlers.current?.handleSend();
+        queueFileSend();
         const commandContent = commands[commandName as Command];
         if (commandContent) {
           commandContent.exe(plainText);
@@ -407,7 +383,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
       }
 
       if (plainText === '') {
-        uploadBoardHandlers.current?.handleSend();
+        queueFileSend();
         return;
       }
 
@@ -433,7 +409,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
       }
       setSendError(undefined);
       if (selectedFiles.length > 0) {
-        uploadBoardHandlers.current?.handleSend(content);
+        queueFileSend(content);
       } else {
         sendRoomMessage(mx, roomId, addReplyRelation(content, replyDraft)).catch(() =>
           setSendError(SEND_FAILURE_MESSAGE)
@@ -454,6 +430,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
       commands,
       isMobile,
       selectedFiles,
+      queueFileSend,
       sendGate.kind,
     ]);
 
@@ -665,25 +642,6 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
 
     return (
       <div ref={ref}>
-        {selectedFiles.length > 0 && (
-          <UploadBoard>
-            <UploadBoardSender
-              uploadFamilyObserverAtom={uploadFamilyObserverAtom}
-              onSend={handleSendUpload}
-              imperativeHandlerRef={uploadBoardHandlers}
-            />
-            <UploadBoardProgress totals={getUploadTotals(uploadStates)} />
-            <Scroll size="300" hideTrack visibility="Hover">
-              <UploadBoardContent>
-                <ComposerTiles
-                  tiles={selectedFiles}
-                  setMetadata={handleFileMetadata}
-                  onRemove={(tile) => handleRemoveTiles([tile])}
-                />
-              </UploadBoardContent>
-            </Scroll>
-          </UploadBoard>
-        )}
         {pollCreator && <PollCreator room={room} requestClose={() => setPollCreator(false)} />}
         <Overlay
           open={dropZoneVisible}
@@ -749,43 +707,54 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
           onChange={handleEditorChange}
           onPaste={handlePaste}
           top={
-            replyDraft && (
-              <div>
-                <Box
-                  alignItems="Center"
-                  gap="300"
-                  style={{ padding: `${config.space.S200} ${config.space.S300} 0` }}
-                >
-                  <IconButton
-                    onClick={() => setReplyDraft(undefined)}
-                    variant="SurfaceVariant"
-                    size="300"
-                    radii="300"
+            <>
+              {replyDraft && (
+                <div>
+                  <Box
+                    alignItems="Center"
+                    gap="300"
+                    style={{ padding: `${config.space.S200} ${config.space.S300} 0` }}
                   >
-                    <Icon src={Icons.Cross} size="50" />
-                  </IconButton>
-                  <Box direction="Row" gap="200" alignItems="Center">
-                    {replyDraft.relation?.rel_type === RelationType.Thread && <ThreadIndicator />}
-                    <ReplyLayout
-                      userColor={replyUsernameColor}
-                      username={
-                        <Text size="T300" truncate>
-                          <b>
-                            {getMemberDisplayName(room, replyDraft.userId) ??
-                              getMxIdLocalPart(replyDraft.userId) ??
-                              replyDraft.userId}
-                          </b>
-                        </Text>
-                      }
+                    <IconButton
+                      onClick={() => setReplyDraft(undefined)}
+                      variant="SurfaceVariant"
+                      size="300"
+                      radii="300"
                     >
-                      <Text size="T300" truncate>
-                        {trimReplyFromBody(replyDraft.body)}
-                      </Text>
-                    </ReplyLayout>
+                      <Icon src={Icons.Cross} size="50" />
+                    </IconButton>
+                    <Box direction="Row" gap="200" alignItems="Center">
+                      {replyDraft.relation?.rel_type === RelationType.Thread && <ThreadIndicator />}
+                      <ReplyLayout
+                        userColor={replyUsernameColor}
+                        username={
+                          <Text size="T300" truncate>
+                            <b>
+                              {getMemberDisplayName(room, replyDraft.userId) ??
+                                getMxIdLocalPart(replyDraft.userId) ??
+                                replyDraft.userId}
+                            </b>
+                          </Text>
+                        }
+                      >
+                        <Text size="T300" truncate>
+                          {trimReplyFromBody(replyDraft.body)}
+                        </Text>
+                      </ReplyLayout>
+                    </Box>
                   </Box>
-                </Box>
-              </div>
-            )
+                </div>
+              )}
+              {selectedFiles.length > 0 && (
+                <UploadBoard>
+                  <ComposerTiles
+                    tiles={selectedFiles}
+                    setMetadata={handleFileMetadata}
+                    onRemove={(tile) => handleRemoveTiles([tile])}
+                  />
+                </UploadBoard>
+              )}
+            </>
           }
           before={
             <PopOut

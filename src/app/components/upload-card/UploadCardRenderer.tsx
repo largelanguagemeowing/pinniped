@@ -1,16 +1,13 @@
-import React, { useEffect } from 'react';
-import { Box, Icon, IconButton, Icons, Text, color } from 'folds';
+import React from 'react';
+import { Box, Icon, IconButton, Icons, Text } from 'folds';
+import { useAtomValue, useStore } from 'jotai';
 import * as css from './UploadCard.css';
-import { UploadCardError, UploadCardProgress } from './UploadCard';
+import { UploadCardError } from './UploadCard';
 import { getUploadErrorMessage } from './uploadErrorMessage';
-import {
-  UploadStatus,
-  UploadSuccess,
-  useBindUploadAtom,
-  useStartIdleUpload,
-} from '../../state/upload';
+import { UploadStatus } from '../../state/upload';
+import { startItemUpload } from '../../state/room/uploadRunner';
 import { useMatrixClient } from '../../hooks/useMatrixClient';
-import { getFileTypeIcon } from '../../utils/common';
+import { bytesToSize, getFileTypeIcon } from '../../utils/common';
 import {
   roomUploadAtomFamily,
   TUploadItem,
@@ -38,27 +35,21 @@ function PreviewMedia({ fileItem }: PreviewMediaProps) {
 }
 
 type UploadCardRendererProps = {
-  isEncrypted?: boolean;
   fileItem: TUploadItem;
   setMetadata: (fileItem: TUploadItem, metadata: TUploadMetadata) => void;
   onRemove: () => void;
-  onComplete?: (upload: UploadSuccess) => void;
 };
-export function UploadCardRenderer({
-  isEncrypted,
-  fileItem,
-  setMetadata,
-  onRemove,
-  onComplete,
-}: UploadCardRendererProps) {
+/**
+ * A file picked for the next message. Its upload runs in the background from the moment it is
+ * ready (see `startItemUpload`), so the tile only says so when that went wrong.
+ */
+export function UploadCardRenderer({ fileItem, setMetadata, onRemove }: UploadCardRendererProps) {
   const mx = useMatrixClient();
+  const store = useStore();
 
-  const uploadAtom = roomUploadAtomFamily(fileItem.file);
-  const { metadata } = fileItem;
-  const { upload, startUpload, cancelUpload } = useBindUploadAtom(mx, uploadAtom, isEncrypted);
-  const { file } = upload;
-
-  useStartIdleUpload(upload.status, false, startUpload);
+  const upload = useAtomValue(roomUploadAtomFamily(fileItem.file));
+  const { metadata, file } = fileItem;
+  const failed = upload.status === UploadStatus.Error;
 
   const isMedia =
     fileItem.originalFile.type.startsWith('image') ||
@@ -68,32 +59,16 @@ export function UploadCardRenderer({
     setMetadata(fileItem, { ...metadata, markedAsSpoiler: !metadata.markedAsSpoiler });
   };
 
-  const removeUpload = () => {
-    cancelUpload();
-    onRemove();
-  };
-
-  useEffect(() => {
-    if (upload.status === UploadStatus.Success) {
-      onComplete?.(upload);
-    }
-  }, [upload, onComplete]);
-
   return (
     <Box className={css.UploadTile} direction="Column" gap="100">
-      <Box className={css.UploadTileFrame} data-failed={upload.status === UploadStatus.Error}>
+      <Box className={css.UploadTileFrame} data-failed={failed}>
         {isMedia ? (
           <PreviewMedia fileItem={fileItem} />
         ) : (
           <Icon src={getFileTypeIcon(Icons, file.type)} size="400" />
         )}
-        {upload.status === UploadStatus.Success && (
-          <Box className={css.UploadTileDone}>
-            <Icon style={{ color: color.Success.Main }} src={Icons.Check} size="100" />
-          </Box>
-        )}
         <Box className={css.UploadTileActions}>
-          {isMedia && upload.status !== UploadStatus.Error && (
+          {isMedia && !failed && (
             <IconButton
               onClick={handleSpoiler}
               aria-label="Mark as spoiler"
@@ -105,9 +80,9 @@ export function UploadCardRenderer({
               <Icon src={Icons.EyeBlind} size="100" />
             </IconButton>
           )}
-          {upload.status === UploadStatus.Error && (
+          {failed && (
             <IconButton
-              onClick={startUpload}
+              onClick={() => startItemUpload(mx, store, fileItem)}
               aria-label="Retry Upload"
               variant="SurfaceVariant"
               radii="300"
@@ -117,7 +92,7 @@ export function UploadCardRenderer({
             </IconButton>
           )}
           <IconButton
-            onClick={removeUpload}
+            onClick={onRemove}
             aria-label="Remove File"
             variant="Critical"
             radii="300"
@@ -130,10 +105,7 @@ export function UploadCardRenderer({
       <Text size="T300" truncate title={file.name}>
         {file.name}
       </Text>
-      {upload.status === UploadStatus.Loading && (
-        <UploadCardProgress sentBytes={upload.progress.loaded} totalBytes={file.size} />
-      )}
-      {upload.status === UploadStatus.Error && (
+      {failed ? (
         <UploadCardError>
           <Text
             className={css.UploadTileErrorText}
@@ -144,6 +116,10 @@ export function UploadCardRenderer({
             {getUploadErrorMessage(upload.error)}
           </Text>
         </UploadCardError>
+      ) : (
+        <Text size="T200" priority="300">
+          {bytesToSize(file.size)}
+        </Text>
       )}
     </Box>
   );

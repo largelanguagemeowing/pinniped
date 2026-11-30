@@ -39,7 +39,7 @@ export const getFileTypeIcon = (icons: Record<IconName, IconSrc>, fileType: stri
     return icons.Play;
   }
   if (type.startsWith('video')) {
-    return icons.Vlc;
+    return icons.VideoCamera;
   }
   if (type.startsWith('image')) {
     return icons.Photo;

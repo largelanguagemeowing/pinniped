@@ -36,14 +36,14 @@ export const UploadCardError = style({
 });
 
 export const UploadTile = style({
-  width: toRem(160),
-  minWidth: toRem(160),
+  width: toRem(120),
+  minWidth: toRem(120),
 });
 
 export const UploadTileFrame = style({
   position: 'relative',
   width: '100%',
-  height: toRem(160),
+  height: toRem(120),
   borderRadius: config.radii.R300,
   overflow: 'hidden',
   backgroundColor: color.SurfaceVariant.Container,
