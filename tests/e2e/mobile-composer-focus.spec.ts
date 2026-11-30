@@ -39,3 +39,32 @@ test('keeps the mobile composer focused while sending', async ({ page }) => {
     await leaveRooms(page, [roomId]);
   }
 });
+
+test('Enter adds a line break on mobile and the send button sends', async ({ page }) => {
+  const roomId = await createRoom(page, { name: `mobile enter e2e ${Date.now()}` });
+
+  try {
+    const sends: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'PUT' && /\/send\/m\.room\.message\//.test(request.url())) {
+        sends.push(request.url());
+      }
+    });
+
+    const editor = page.locator('[data-editable-name="RoomInput"]');
+    await expect(editor).toBeVisible();
+    await editor.click();
+    await editor.pressSequentially('first');
+    await editor.press('Enter');
+    await editor.pressSequentially('second');
+
+    await expect(editor.locator('> *')).toHaveCount(2);
+    expect(sends).toHaveLength(0);
+
+    await page.getByRole('button', { name: 'Send', exact: true }).tap();
+    await expect.poll(() => sends.length).toBe(1);
+    await expect(editor).not.toContainText('second');
+  } finally {
+    await leaveRooms(page, [roomId]);
+  }
+});

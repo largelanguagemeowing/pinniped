@@ -439,6 +439,8 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
         if (
           (isKeyHotkey('mod+enter', evt) ||
             (isKeyHotkey('enter', evt) &&
+              // On mobile, Enter is a newline; the send button sends.
+              !isMobile &&
               // Enter inside an unclosed ``` block adds a new line.
               !isInOpenCodeBlock(editor))) &&
           !isComposing(evt)
@@ -455,7 +457,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
           setReplyDraft(undefined);
         }
       },
-      [submit, setReplyDraft, autocompleteQuery, isComposing, editor]
+      [submit, setReplyDraft, autocompleteQuery, isComposing, editor, isMobile]
     );
 
     const handleKeyUp: KeyboardEventHandler = useCallback(
