@@ -81,6 +81,7 @@ export function CallControls({ call }: CallControlsProps) {
     <Box
       ref={controlRef}
       className={css.CallControlContainer}
+      data-call-controls
       style={{
         opacity: idle ? 0 : 1,
         pointerEvents: idle ? 'none' : undefined,
@@ -91,66 +92,6 @@ export function CallControls({ call }: CallControlsProps) {
       gap="300"
       wrap="Wrap"
     >
-      {/* Edge controls: invite on the left, fullscreen on the right. */}
-      <Box className={css.EdgeControlLeft} alignItems="Center">
-        <TooltipProvider
-          position="Top"
-          delay={500}
-          tooltip={
-            <Tooltip>
-              <Text size="T200">Invite to Call</Text>
-            </Tooltip>
-          }
-        >
-          {(anchorRef) => (
-            <IconButton
-              ref={anchorRef}
-              variant="Surface"
-              fill="None"
-              radii="400"
-              size="400"
-              onClick={() => setInvitePrompt(true)}
-              aria-label="Invite to call"
-            >
-              <Icon size="400" src={Icons.UserPlus} />
-            </IconButton>
-          )}
-        </TooltipProvider>
-        {invitePrompt && (
-          <InviteUserPrompt room={call.room} requestClose={() => setInvitePrompt(false)} />
-        )}
-      </Box>
-      <Box className={css.EdgeControlRight} alignItems="Center">
-        <TooltipProvider
-          position="Top"
-          align="End"
-          delay={500}
-          tooltip={
-            <Tooltip>
-              <Text size="T200">{fullscreen ? 'Exit Full Screen' : 'Full Screen'}</Text>
-            </Tooltip>
-          }
-        >
-          {(anchorRef) => (
-            <IconButton
-              ref={anchorRef}
-              variant="Surface"
-              fill="None"
-              radii="400"
-              size="400"
-              onClick={toggleFullscreen}
-              aria-label="Full screen"
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden>
-                <path
-                  fill="currentColor"
-                  d="M4 6c0-1.1.9-2 2-2h3a1 1 0 0 0 0-2H6a4 4 0 0 0-4 4v3a1 1 0 0 0 2 0V6ZM4 18c0 1.1.9 2 2 2h3a1 1 0 1 1 0 2H6a4 4 0 0 1-4-4v-3a1 1 0 1 1 2 0v3ZM18 4a2 2 0 0 1 2 2v3a1 1 0 1 0 2 0V6a4 4 0 0 0-4-4h-3a1 1 0 1 0 0 2h3ZM20 18a2 2 0 0 1-2 2h-3a1 1 0 1 0 0 2h3a4 4 0 0 0 4-4v-3a1 1 0 1 0-2 0v3Z"
-                />
-              </svg>
-            </IconButton>
-          )}
-        </TooltipProvider>
-      </Box>
       <Box className={css.ControlGroup} alignItems="Center" gap="100">
         <MicrophoneButton enabled={microphone} onToggle={() => call.toggleMicrophone()} />
         <SoundButton enabled={sound} onToggle={() => call.toggleSound()} />
@@ -245,21 +186,83 @@ export function CallControls({ call }: CallControlsProps) {
           </IconButton>
         </PopOut>
       </Box>
-      <Button
-        className={css.EndButton}
-        variant="Critical"
-        fill="Solid"
-        size="500"
-        onClick={hangup}
-        aria-label="End call"
-        disabled={exiting}
-      >
-        {exiting ? (
-          <Spinner variant="Critical" fill="Solid" size="200" />
-        ) : (
-          <Icon src={Icons.PhoneDown} size="300" filled />
-        )}
-      </Button>
+      {/* Invite on the left of End call, fullscreen on the right; at the bar's sides while it is wide. */}
+      <div className={css.EndRow}>
+        <Box className={css.EdgeControlLeft} alignItems="Center">
+          <TooltipProvider
+            position="Top"
+            delay={500}
+            tooltip={
+              <Tooltip>
+                <Text size="T200">Invite to Call</Text>
+              </Tooltip>
+            }
+          >
+            {(anchorRef) => (
+              <IconButton
+                ref={anchorRef}
+                variant="Surface"
+                fill="None"
+                radii="400"
+                size="400"
+                onClick={() => setInvitePrompt(true)}
+                aria-label="Invite to call"
+              >
+                <Icon size="400" src={Icons.UserPlus} />
+              </IconButton>
+            )}
+          </TooltipProvider>
+          {invitePrompt && (
+            <InviteUserPrompt room={call.room} requestClose={() => setInvitePrompt(false)} />
+          )}
+        </Box>
+        <Button
+          className={css.EndButton}
+          variant="Critical"
+          fill="Solid"
+          size="500"
+          onClick={hangup}
+          aria-label="End call"
+          disabled={exiting}
+        >
+          {exiting ? (
+            <Spinner variant="Critical" fill="Solid" size="200" />
+          ) : (
+            <Icon src={Icons.PhoneDown} size="300" filled />
+          )}
+        </Button>
+        <Box className={css.EdgeControlRight} alignItems="Center">
+          <TooltipProvider
+            position="Top"
+            align="End"
+            delay={500}
+            tooltip={
+              <Tooltip>
+                <Text size="T200">{fullscreen ? 'Exit Full Screen' : 'Full Screen'}</Text>
+              </Tooltip>
+            }
+          >
+            {(anchorRef) => (
+              <IconButton
+                ref={anchorRef}
+                variant="Surface"
+                fill="None"
+                radii="400"
+                size="400"
+                onClick={toggleFullscreen}
+                aria-label="Full screen"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden>
+                  <path
+                    fill="currentColor"
+                    d="M4 6c0-1.1.9-2 2-2h3a1 1 0 0 0 0-2H6a4 4 0 0 0-4 4v3a1 1 0 0 0 2 0V6ZM4 18c0 1.1.9 2 2 2h3a1 1 0 1 1 0 2H6a4 4 0 0 1-4-4v-3a1 1 0 1 1 2 0v3ZM18 4a2 2 0 0 1 2 2v3a1 1 0 1 0 2 0V6a4 4 0 0 0-4-4h-3a1 1 0 1 0 0 2h3ZM20 18a2 2 0 0 1-2 2h-3a1 1 0 1 0 0 2h3a4 4 0 0 0 4-4v-3a1 1 0 1 0-2 0v3Z"
+                  />
+                </svg>
+              </IconButton>
+            )}
+          </TooltipProvider>
+        </Box>
+      </div>
     </Box>
   );
 }
