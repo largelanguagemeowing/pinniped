@@ -85,14 +85,13 @@ import { useRoomsUnread } from '../../../state/hooks/unread';
 import { roomToUnreadAtom } from '../../../state/room/roomToUnread';
 import { useCall, useSpaceHasCall } from '../../../hooks/useCall';
 import { markAsRead } from '../../../utils/notifications';
+import { usePrivateReceipt } from '../../../hooks/usePrivateReceipt';
 import { copyToClipboard } from '../../../utils/dom';
 import { stopPropagation } from '../../../utils/keyboard';
 import { getMatrixToRoom } from '../../../plugins/matrix-to';
 import { getViaServers } from '../../../plugins/via-servers';
 import { getRoomAvatarUrl, getSpaceChildren } from '../../../utils/room';
 import { useMediaAuthentication } from '../../../hooks/useMediaAuthentication';
-import { useSetting } from '../../../state/hooks/settings';
-import { settingsAtom } from '../../../state/settings';
 import { useOpenSpaceSettings } from '../../../state/hooks/spaceSettings';
 import { useRoomCreators } from '../../../hooks/useRoomCreators';
 import { useRoomPermissions } from '../../../hooks/useRoomPermissions';
@@ -101,6 +100,7 @@ import {
   SpaceNotificationModeSwitcher,
   summaryMenuItemStyle,
 } from '../../../components/SpaceNotificationSwitcher';
+import { SpaceReceiptsMenuItem } from '../../../components/SpaceReceiptsMenuItem';
 import { RoomsTab } from './RoomsTab';
 
 type SpaceMenuProps = {
@@ -111,7 +111,7 @@ type SpaceMenuProps = {
 const SpaceMenu = forwardRef<HTMLDivElement, SpaceMenuProps>(
   ({ room, requestClose, onUnpin }, ref) => {
     const mx = useMatrixClient();
-    const [hideActivity] = useSetting(settingsAtom, 'hideActivity');
+    const isPrivateReceipt = usePrivateReceipt();
     const roomToParents = useAtomValue(roomToParentsAtom);
     const powerLevels = usePowerLevels(room);
     const creators = useRoomCreators(room);
@@ -130,7 +130,7 @@ const SpaceMenu = forwardRef<HTMLDivElement, SpaceMenuProps>(
     const unread = useRoomsUnread(allChild, roomToUnreadAtom);
 
     const handleMarkAsRead = () => {
-      allChild.forEach((childRoomId) => markAsRead(mx, childRoomId, hideActivity));
+      allChild.forEach((childRoomId) => markAsRead(mx, childRoomId, isPrivateReceipt(childRoomId)));
       requestClose();
     };
 
@@ -205,6 +205,7 @@ const SpaceMenu = forwardRef<HTMLDivElement, SpaceMenuProps>(
               </MenuItem>
             )}
           </SpaceNotificationModeSwitcher>
+          <SpaceReceiptsMenuItem space={room} />
           {onUnpin && (
             <MenuItem
               size="300"

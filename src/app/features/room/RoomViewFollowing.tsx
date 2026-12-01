@@ -23,8 +23,7 @@ import { useRoomLatestRenderedEvent } from '../../hooks/useRoomLatestRenderedEve
 import { useRoomEventReaders } from '../../hooks/useRoomEventReaders';
 import { EventReaders } from '../../components/event-readers';
 import { stopPropagation } from '../../utils/keyboard';
-import { useSetting } from '../../state/hooks/settings';
-import { settingsAtom } from '../../state/settings';
+import { usePrivateReceipt } from '../../hooks/usePrivateReceipt';
 
 export function RoomViewFollowingPlaceholder() {
   return <div className={css.RoomViewFollowingPlaceholder} />;
@@ -37,7 +36,7 @@ export const RoomViewFollowing = as<'div', RoomViewFollowingProps>(
   ({ className, room, ...props }, ref) => {
     const mx = useMatrixClient();
     const [open, setOpen] = useState(false);
-    const [hideActivity] = useSetting(settingsAtom, 'hideActivity');
+    const isPrivateReceipt = usePrivateReceipt();
     const latestEvent = useRoomLatestRenderedEvent(room);
     const latestEventReaders = useRoomEventReaders(room, latestEvent?.getId());
     const names = latestEventReaders
@@ -46,7 +45,8 @@ export const RoomViewFollowing = as<'div', RoomViewFollowingProps>(
         (readerId) => getMemberDisplayName(room, readerId) ?? getMxIdLocalPart(readerId) ?? readerId
       );
     // only mention ourselves when a public read receipt went out
-    const selfFollowing = !hideActivity && latestEventReaders.includes(mx.getUserId() ?? '');
+    const selfFollowing =
+      !isPrivateReceipt(room.roomId) && latestEventReaders.includes(mx.getUserId() ?? '');
     const parts = names.slice(0, 3);
     if (names.length > 3) parts.push(`${names.length - 3} others`);
     if (selfFollowing) parts.push('you');

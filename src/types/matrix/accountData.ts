@@ -15,6 +15,8 @@ export const AccountDataEvent = {
   PinnipedLeftRooms: 'club.stablecat.pinniped.left_rooms',
   /** Rooms space auto-join has already handled (joined once); it never joins them again. */
   PinnipedAutoJoinSettled: 'club.stablecat.pinniped.auto_join_settled',
+  /** Spaces whose rooms get private read receipts (`m.read.private`); a set shaped like `PinnipedLeftRooms`. */
+  PinnipedPrivateReceiptSpaces: 'club.stablecat.pinniped.private_receipt_spaces',
   PinnipedStatusMessage: 'club.stablecat.pinniped.status_message',
   PinnipedUserSounds: 'club.stablecat.pinniped.user_sounds',
   PinnipedSoundFavorites: 'club.stablecat.pinniped.sound_favorites',

@@ -45,6 +45,7 @@ describe('event type constants', () => {
       PinnipedGifFavorites: 'club.stablecat.pinniped.gif_favorites',
       PinnipedLeftRooms: 'club.stablecat.pinniped.left_rooms',
       PinnipedAutoJoinSettled: 'club.stablecat.pinniped.auto_join_settled',
+      PinnipedPrivateReceiptSpaces: 'club.stablecat.pinniped.private_receipt_spaces',
       PinnipedStatusMessage: 'club.stablecat.pinniped.status_message',
       PinnipedUserSounds: 'club.stablecat.pinniped.user_sounds',
       PinnipedSoundFavorites: 'club.stablecat.pinniped.sound_favorites',

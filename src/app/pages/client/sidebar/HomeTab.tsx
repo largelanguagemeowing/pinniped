@@ -20,22 +20,21 @@ import { ScreenSize, useScreenSizeContext } from '../../../hooks/useScreenSize';
 import { useNavToActivePathAtom } from '../../../state/hooks/navToActivePath';
 import { useDirectRooms } from '../direct/useDirectRooms';
 import { markAsRead } from '../../../utils/notifications';
+import { usePrivateReceipt } from '../../../hooks/usePrivateReceipt';
 import { stopPropagation } from '../../../utils/keyboard';
-import { useSetting } from '../../../state/hooks/settings';
-import { settingsAtom } from '../../../state/settings';
 
 type HomeMenuProps = {
   requestClose: () => void;
 };
 const HomeMenu = forwardRef<HTMLDivElement, HomeMenuProps>(({ requestClose }, ref) => {
   const directs = useDirectRooms();
-  const [hideActivity] = useSetting(settingsAtom, 'hideActivity');
+  const isPrivateReceipt = usePrivateReceipt();
   const unread = useRoomsUnread(directs, roomToUnreadAtom);
   const mx = useMatrixClient();
 
   const handleMarkAsRead = () => {
     if (!unread) return;
-    directs.forEach((rId) => markAsRead(mx, rId, hideActivity));
+    directs.forEach((rId) => markAsRead(mx, rId, isPrivateReceipt(rId)));
     requestClose();
   };
 

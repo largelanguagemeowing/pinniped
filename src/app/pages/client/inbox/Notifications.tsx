@@ -74,6 +74,7 @@ import { useRoomNavigate } from '../../../hooks/useRoomNavigate';
 import { useRoomUnread } from '../../../state/hooks/unread';
 import { roomToUnreadAtom } from '../../../state/room/roomToUnread';
 import { markAsRead } from '../../../utils/notifications';
+import { usePrivateReceipt } from '../../../hooks/usePrivateReceipt';
 import { ContainerColor } from '../../../styles/ContainerColor.css';
 import { VirtualTile } from '../../../components/virtualizer';
 import { UserAvatar } from '../../../components/user-avatar';
@@ -203,7 +204,7 @@ type RoomNotificationsGroupProps = {
   notifications: INotification[];
   mediaAutoLoad?: boolean;
   urlPreview?: boolean;
-  hideActivity: boolean;
+  privateReceipt: boolean;
   onOpen: (roomId: string, eventId: string) => void;
   legacyUsernameColor?: boolean;
   hour24Clock: boolean;
@@ -214,7 +215,7 @@ function RoomNotificationsGroupComp({
   notifications,
   mediaAutoLoad,
   urlPreview,
-  hideActivity,
+  privateReceipt,
   onOpen,
   legacyUsernameColor,
   hour24Clock,
@@ -400,7 +401,7 @@ function RoomNotificationsGroupComp({
     onOpen(room.roomId, eventId);
   };
   const handleMarkAsRead = () => {
-    markAsRead(mx, room.roomId, hideActivity);
+    markAsRead(mx, room.roomId, privateReceipt);
   };
 
   return (
@@ -563,7 +564,7 @@ const DEFAULT_REFRESH_MS = 7000;
 
 export function Notifications() {
   const mx = useMatrixClient();
-  const [hideActivity] = useSetting(settingsAtom, 'hideActivity');
+  const isPrivateReceipt = usePrivateReceipt();
   const [mediaAutoLoad] = useSetting(settingsAtom, 'mediaAutoLoad');
   const urlPreviewFor = useUrlPreviewSetting();
   const [legacyUsernameColor] = useSetting(settingsAtom, 'legacyUsernameColor');
@@ -727,7 +728,7 @@ export function Notifications() {
                           notifications={group.notifications}
                           mediaAutoLoad={mediaAutoLoad}
                           urlPreview={urlPreviewFor(groupRoom)}
-                          hideActivity={hideActivity}
+                          privateReceipt={isPrivateReceipt(groupRoom.roomId)}
                           onOpen={navigateRoom}
                           legacyUsernameColor={legacyUsernameColor}
                           hour24Clock={hour24Clock}

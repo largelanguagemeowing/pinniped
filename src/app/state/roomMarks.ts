@@ -10,7 +10,9 @@ type RoomMarksContent = {
 
 type MarkType = Extract<
   AccountDataEvent,
-  'club.stablecat.pinniped.left_rooms' | 'club.stablecat.pinniped.auto_join_settled'
+  | 'club.stablecat.pinniped.left_rooms'
+  | 'club.stablecat.pinniped.auto_join_settled'
+  | 'club.stablecat.pinniped.private_receipt_spaces'
 >;
 
 const parseMarks = (content?: RoomMarksContent): Record<string, number> => {

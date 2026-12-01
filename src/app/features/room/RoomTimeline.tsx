@@ -105,6 +105,7 @@ import {
   useIntersectionObserver,
 } from '../../hooks/useIntersectionObserver';
 import { markAsRead } from '../../utils/notifications';
+import { usePrivateReceipt } from '../../hooks/usePrivateReceipt';
 import { isUserActive } from '../../state/idle';
 import { useDebounce } from '../../hooks/useDebounce';
 import { getResizeObserverEntry, useResizeObserver } from '../../hooks/useResizeObserver';
@@ -410,7 +411,8 @@ const getEmptyTimeline = () => ({
 export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimelineProps) {
   const mx = useMatrixClient();
   const useAuthentication = useMediaAuthentication();
-  const [hideActivity] = useSetting(settingsAtom, 'hideActivity');
+  const isPrivateReceipt = usePrivateReceipt();
+  const receiptsPrivate = isPrivateReceipt(room.roomId);
   const [messageLayout] = useSetting(settingsAtom, 'messageLayout');
   const [messageSpacing] = useSetting(settingsAtom, 'messageSpacing');
   const [legacyUsernameColor] = useSetting(settingsAtom, 'legacyUsernameColor');
@@ -635,7 +637,9 @@ export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimeli
             // Check if the document is in focus (user is actively viewing the app),
             // and either there are no unread messages or the latest message is from the current user.
             // If either condition is met, trigger the markAsRead function to send a read receipt.
-            requestAnimationFrame(() => markAsRead(mx, mEvt.getRoomId()!, hideActivity));
+            requestAnimationFrame(() =>
+              markAsRead(mx, mEvt.getRoomId()!, isPrivateReceipt(mEvt.getRoomId()!))
+            );
           }
 
           if (!isUserActive()) trackUnread();
@@ -669,7 +673,7 @@ export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimeli
         });
         trackUnread();
       },
-      [mx, room, unreadInfo, trackUnread, hideActivity]
+      [mx, room, unreadInfo, trackUnread, isPrivateReceipt]
     )
   );
 
@@ -758,15 +762,15 @@ export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimeli
   const tryAutoMarkAsRead = useCallback(() => {
     const readUptoEventId = readUptoEventIdRef.current;
     if (!readUptoEventId) {
-      requestAnimationFrame(() => markAsRead(mx, room.roomId, hideActivity));
+      requestAnimationFrame(() => markAsRead(mx, room.roomId, isPrivateReceipt(room.roomId)));
       return;
     }
     const evtTimeline = getEventTimeline(room, readUptoEventId);
     const latestTimeline = evtTimeline && getFirstLinkedTimeline(evtTimeline, Direction.Forward);
     if (latestTimeline === room.getLiveTimeline()) {
-      requestAnimationFrame(() => markAsRead(mx, room.roomId, hideActivity));
+      requestAnimationFrame(() => markAsRead(mx, room.roomId, isPrivateReceipt(room.roomId)));
     }
-  }, [mx, room, hideActivity]);
+  }, [mx, room, isPrivateReceipt]);
 
   const debounceSetAtBottom = useDebounce(
     useCallback((entry: IntersectionObserverEntry) => {
@@ -992,7 +996,7 @@ export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimeli
   };
 
   const handleMarkAsRead = () => {
-    markAsRead(mx, room.roomId, hideActivity);
+    markAsRead(mx, room.roomId, isPrivateReceipt(room.roomId));
   };
 
   // Escape marks the room as read and jumps to the latest message.
@@ -1006,10 +1010,10 @@ export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimeli
         if (editableActiveElement()) return;
         const portalContainer = document.getElementById('portalContainer');
         if (portalContainer && portalContainer.children.length > 0) return;
-        markAsRead(mx, room.roomId, hideActivity);
+        markAsRead(mx, room.roomId, isPrivateReceipt(room.roomId));
         handleJumpToLatest();
       },
-      [mx, room.roomId, hideActivity, handleJumpToLatest]
+      [mx, room.roomId, isPrivateReceipt, handleJumpToLatest]
     )
   );
 
@@ -1179,7 +1183,7 @@ export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimeli
             />
           )
         }
-        hideReadReceipts={hideActivity}
+        hideReadReceipts={receiptsPrivate}
         showDeveloperTools={showDeveloperTools}
         memberPowerTag={getMemberPowerTag(mEvent.getSender() ?? '')}
         accessibleTagColors={accessiblePowerTagColors}
@@ -1220,7 +1224,7 @@ export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimeli
             highlight={highlighted}
             messageSpacing={messageSpacing}
             canDelete={canRedact || mEvent.getSender() === mx.getUserId()}
-            hideReadReceipts={hideActivity}
+            hideReadReceipts={receiptsPrivate}
             showDeveloperTools={showDeveloperTools}
           >
             <EventContent
@@ -1370,7 +1374,7 @@ export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimeli
                 />
               )
             }
-            hideReadReceipts={hideActivity}
+            hideReadReceipts={receiptsPrivate}
             showDeveloperTools={showDeveloperTools}
             memberPowerTag={getMemberPowerTag(senderId)}
             accessibleTagColors={accessiblePowerTagColors}
@@ -1498,7 +1502,7 @@ export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimeli
                 />
               )
             }
-            hideReadReceipts={hideActivity}
+            hideReadReceipts={receiptsPrivate}
             showDeveloperTools={showDeveloperTools}
             memberPowerTag={getMemberPowerTag(mEvent.getSender() ?? '')}
             accessibleTagColors={accessiblePowerTagColors}
@@ -1617,7 +1621,7 @@ export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimeli
                 />
               )
             }
-            hideReadReceipts={hideActivity}
+            hideReadReceipts={receiptsPrivate}
             showDeveloperTools={showDeveloperTools}
             memberPowerTag={getMemberPowerTag(mEvent.getSender() ?? '')}
             accessibleTagColors={accessiblePowerTagColors}
@@ -1670,7 +1674,7 @@ export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimeli
             highlight={highlighted}
             messageSpacing={messageSpacing}
             canDelete={canRedact || mEvent.getSender() === mx.getUserId()}
-            hideReadReceipts={hideActivity}
+            hideReadReceipts={receiptsPrivate}
             showDeveloperTools={showDeveloperTools}
           >
             <EventContent
@@ -1712,7 +1716,7 @@ export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimeli
             highlight={highlighted}
             messageSpacing={messageSpacing}
             canDelete={canRedact || mEvent.getSender() === mx.getUserId()}
-            hideReadReceipts={hideActivity}
+            hideReadReceipts={receiptsPrivate}
             showDeveloperTools={showDeveloperTools}
           >
             <EventContent
@@ -1755,7 +1759,7 @@ export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimeli
             highlight={highlighted}
             messageSpacing={messageSpacing}
             canDelete={canRedact || mEvent.getSender() === mx.getUserId()}
-            hideReadReceipts={hideActivity}
+            hideReadReceipts={receiptsPrivate}
             showDeveloperTools={showDeveloperTools}
           >
             <EventContent
@@ -1798,7 +1802,7 @@ export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimeli
             highlight={highlighted}
             messageSpacing={messageSpacing}
             canDelete={canRedact || mEvent.getSender() === mx.getUserId()}
-            hideReadReceipts={hideActivity}
+            hideReadReceipts={receiptsPrivate}
             showDeveloperTools={showDeveloperTools}
           >
             <EventContent
@@ -1845,7 +1849,7 @@ export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimeli
             highlight={highlighted}
             messageSpacing={messageSpacing}
             canDelete={canRedact || mEvent.getSender() === mx.getUserId()}
-            hideReadReceipts={hideActivity}
+            hideReadReceipts={receiptsPrivate}
             showDeveloperTools={showDeveloperTools}
           >
             <EventContent
@@ -1904,7 +1908,7 @@ export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimeli
           highlight={highlighted}
           messageSpacing={messageSpacing}
           canDelete={canRedact || mEvent.getSender() === mx.getUserId()}
-          hideReadReceipts={hideActivity}
+          hideReadReceipts={receiptsPrivate}
           showDeveloperTools={showDeveloperTools}
         >
           <EventContent
@@ -1949,7 +1953,7 @@ export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimeli
           highlight={highlighted}
           messageSpacing={messageSpacing}
           canDelete={canRedact || mEvent.getSender() === mx.getUserId()}
-          hideReadReceipts={hideActivity}
+          hideReadReceipts={receiptsPrivate}
           showDeveloperTools={showDeveloperTools}
         >
           <EventContent

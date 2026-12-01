@@ -1,0 +1,31 @@
+import { MatrixClient } from 'matrix-js-sdk';
+import { AccountDataEvent } from '../../types/matrix/accountData';
+import { createRoomMarks } from './roomMarks';
+import { getAllParents } from '../utils/room';
+import type { RoomToParents } from '../../types/matrix/room';
+
+const spaces = createRoomMarks(AccountDataEvent.PinnipedPrivateReceiptSpaces);
+
+/** Spaces whose rooms (subspaces included) get private read receipts. Synced via account data. */
+export const usePrivateReceiptSpaces = spaces.useMarks;
+
+export const setSpacePrivateReceipts = (
+  mx: MatrixClient,
+  spaceId: string,
+  isPrivate: boolean
+): Promise<unknown> => (isPrivate ? spaces.mark(mx, [spaceId]) : spaces.unmark(mx, [spaceId]));
+
+/**
+ * Whether a room's read receipt goes out as private: everywhere with `hideActivity`, otherwise when
+ * any space above the room is marked.
+ */
+export const isReceiptPrivate = (
+  roomId: string,
+  hideActivity: boolean,
+  privateSpaces: ReadonlySet<string>,
+  roomToParents: RoomToParents
+): boolean => {
+  if (hideActivity) return true;
+  if (privateSpaces.size === 0) return false;
+  return Array.from(getAllParents(roomToParents, roomId)).some((id) => privateSpaces.has(id));
+};

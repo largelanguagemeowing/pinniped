@@ -16,11 +16,10 @@ import { RoomViewFollowing, RoomViewFollowingPlaceholder } from './RoomViewFollo
 import { Page } from '../../components/page';
 import { useKeyDown } from '../../hooks/useKeyDown';
 import { editableActiveElement } from '../../utils/dom';
-import { settingsAtom } from '../../state/settings';
-import { useSetting } from '../../state/hooks/settings';
 import { useRoomPermissions } from '../../hooks/useRoomPermissions';
 import { useRoomCreators } from '../../hooks/useRoomCreators';
 import { useRoom } from '../../hooks/useRoom';
+import { usePrivateReceipt } from '../../hooks/usePrivateReceipt';
 import { ExportAnchorProvider } from './export/ExportAnchorProvider';
 import { ChatExportBar } from './export/ChatExportBar';
 import { useMessageExportEnabled } from './export/useMessageExportEnabled';
@@ -60,7 +59,7 @@ export function RoomView({ eventId }: { eventId?: string }) {
   const roomInputRef = useRef<HTMLDivElement>(null);
   const roomViewRef = useRef<HTMLDivElement>(null);
 
-  const [hideActivity] = useSetting(settingsAtom, 'hideActivity');
+  const isPrivateReceipt = usePrivateReceipt();
 
   const room = useRoom();
   const { roomId } = room;
@@ -140,7 +139,11 @@ export function RoomView({ eventId }: { eventId?: string }) {
             </>
           )}
         </div>
-        {hideActivity ? <RoomViewFollowingPlaceholder /> : <RoomViewFollowing room={room} />}
+        {isPrivateReceipt(room.roomId) ? (
+          <RoomViewFollowingPlaceholder />
+        ) : (
+          <RoomViewFollowing room={room} />
+        )}
       </Box>
     </Page>
   );
