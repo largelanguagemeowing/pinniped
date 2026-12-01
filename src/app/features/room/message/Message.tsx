@@ -1111,11 +1111,9 @@ export const Message = as<'div', MessageProps>(
                         allowTextCustomEmoji
                         onEmojiSelect={(key) => {
                           onReactionToggle(mEvent.getId()!, key);
-                          setEmojiBoardAnchor(undefined);
                         }}
                         onCustomEmojiSelect={(mxc, shortcode) => {
                           onReactionToggle(mEvent.getId()!, mxc, shortcode);
-                          setEmojiBoardAnchor(undefined);
                         }}
                         requestClose={() => {
                           setEmojiBoardAnchor(undefined);
