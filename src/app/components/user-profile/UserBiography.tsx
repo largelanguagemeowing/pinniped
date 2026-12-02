@@ -8,6 +8,7 @@ import { LINKIFY_OPTS, getReactCustomHtmlParser } from '../../plugins/react-cust
 import { withReadableTextColors } from '../../plugins/readableHtmlColors';
 import { useReadableColor } from '../../hooks/useReadableColor';
 import { sanitizeCustomHtml, sanitizeText } from '../../utils/sanitize';
+import * as css from './styles.css';
 
 const COLLAPSED_LINES = 6;
 
@@ -45,6 +46,7 @@ export const UserBiography = as<'div', UserBiographyProps>(({ biography, ...prop
       <Text
         as="div"
         ref={textRef}
+        className={css.UserBiographyText}
         size="T300"
         priority="300"
         style={{

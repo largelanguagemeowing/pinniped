@@ -65,6 +65,11 @@ export const UserHeroAvatarImg = style({
   },
 });
 
+export const UserBiographyText = style({
+  WebkitUserSelect: 'text',
+  userSelect: 'text',
+});
+
 export const RichPresenceArtwork = style({
   width: toRem(80),
   height: toRem(80),
