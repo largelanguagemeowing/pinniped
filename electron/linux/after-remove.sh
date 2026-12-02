@@ -2,6 +2,7 @@
 
 # RPM passes the number of versions still installed: 0 when the package is removed, 1 or more when
 # it is replaced by an upgrade. An upgrade keeps the link and the AppArmor profile.
+# pacman runs this on removal only, and passes the removed version, which fails the test below.
 if [ "${1:-0}" -ge 1 ] 2>/dev/null; then
     exit 0
 fi

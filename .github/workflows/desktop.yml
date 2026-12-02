@@ -1,6 +1,7 @@
-# Fork-only: build the Electron desktop app (AppImage, rpm, flatpak, Windows installer, dmg) on CI.
+# Fork-only: build the Electron desktop app (AppImage, rpm, Arch package, flatpak, Windows installer,
+# dmg) on CI.
 # Every push to fork/dev, every tag and every manual run builds the web bundle and
-# all three installer packages (Linux in a Fedora container). Installers are uploaded as
+# the installers for all three platforms (Linux in a Fedora container). Installers are uploaded as
 # workflow artifacts, and a `v*` tag also attaches them to a GitHub release.
 name: desktop
 on:
@@ -128,24 +129,29 @@ jobs:
       # Portals and screen share audio; shipped by electron-builder (extraResources) and nfpm.
       - name: Build the desktop helper
         run: cargo build --release --manifest-path electron/helper/Cargo.toml
-      # The RPM is packaged with nfpm below, not electron-builder (see electron/linux/nfpm.yaml).
+      # The RPM and Arch package are made with nfpm below, not electron-builder
+      # (see electron/linux/nfpm.yaml).
       - name: Package
         run: npx electron-builder --config electron/electron-builder.yml --linux AppImage flatpak --publish never
       # Pinned to the version the justfile recipe was tested with.
-      - name: Build the RPM with nfpm
+      - name: Build the RPM and Arch package with nfpm
         run: |
           go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.48.0
           export PATH="$(go env GOPATH)/bin:$PATH"
           export VERSION="$(node -p "require('./package.json').version")"
           chmod -R go-w electron/out/linux-unpacked
-          nfpm package --packager rpm --config electron/linux/nfpm.yaml --target "electron/out/Pinniped-${VERSION}-x86_64.rpm"
-          rpm -qpi "electron/out/Pinniped-${VERSION}-x86_64.rpm"
+          for format in rpm archlinux; do
+            nfpm package --packager "$format" --config electron/linux/nfpm.yaml \
+              --target "$(scripts/fork/electron/linux-package.sh path "$format")"
+          done
+          rpm -qpi "$(scripts/fork/electron/linux-package.sh path rpm)"
       - uses: actions/upload-artifact@v4
         with:
           name: pinniped-linux
           path: |
             electron/out/*.AppImage
             electron/out/*.rpm
+            electron/out/*.pkg.tar.zst
             electron/out/*.flatpak
           if-no-files-found: error
           retention-days: 14

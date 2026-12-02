@@ -1,22 +1,24 @@
-# Build and install Pinniped desktop as an RPM.
+# Build and install Pinniped desktop as an RPM or an Arch Linux package.
 
 # Port for the Vite dev server; override with PINNIPED_DEV_PORT=<port> just dev-electron.
 dev_port := env_var_or_default("PINNIPED_DEV_PORT", "5173")
 
-# The RPM is packaged with nfpm (go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest),
-# not electron-builder, whose fpm step needs Ruby and libcrypt.so.1.
-build:
+# Packaged with nfpm (go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest), not
+# electron-builder, whose fpm step needs Ruby and libcrypt.so.1.
+# The format follows the distro; `just build archlinux` or `just build rpm` picks one.
+build format=`scripts/fork/electron/linux-package.sh format`:
     command -v nfpm >/dev/null || { echo "nfpm not found: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest" >&2; exit 1; }
+    # Rejects an unknown format before the long build.
+    scripts/fork/electron/linux-package.sh path {{format}} >/dev/null
     npm run build
     cargo build --release --manifest-path electron/helper/Cargo.toml
     npx electron-builder --config electron/electron-builder.yml --linux dir $(node scripts/fork/electron/electron-dist.mjs)
     # electron-builder writes files as 777; ship them as 755/644 instead.
     chmod -R go-w electron/out/linux-unpacked
-    VERSION=$(node -p "require('./package.json').version") nfpm package --packager rpm --config electron/linux/nfpm.yaml --target "electron/out/Pinniped-$(node -p "require('./package.json').version")-x86_64.rpm"
+    VERSION=$(node -p "require('./package.json').version") nfpm package --packager {{format}} --config electron/linux/nfpm.yaml --target "$(scripts/fork/electron/linux-package.sh path {{format}})"
 
-install: build
-    # Locally built and unsigned; newer rpm rejects unsigned packages by default.
-    sudo rpm -Uvh --force --nosignature "$(ls -t electron/out/[Pp]inniped-*.rpm | head -1)"
+install format=`scripts/fork/electron/linux-package.sh format`: (build format)
+    scripts/fork/electron/linux-package.sh install {{format}}
 
 # Fast iteration on the installed app: rebuild the bundle and repack the asar in place.
 # Run `just install` once first; this refreshes app code and the helper, not the electron
