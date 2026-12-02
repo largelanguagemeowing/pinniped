@@ -56,12 +56,14 @@ function UserRoomProfileContextMenu({ state }: { state: UserRoomProfileState }) 
     <FocusTrap
       focusTrapOptions={{
         initialFocus: false,
+        // your own card can have no control at all; the trap throws without a fallback
+        fallbackFocus: '[data-user-room-profile]',
         onDeactivate: close,
         clickOutsideDeactivates: true,
         escapeDeactivates: stopPropagation,
       }}
     >
-      <Menu style={{ width: toRem(340) }}>
+      <Menu data-user-room-profile tabIndex={-1} style={{ width: toRem(340) }}>
         <SpaceProvider value={space ?? null}>
           <RoomProvider value={room}>
             <UserRoomProfile userId={userId} />
