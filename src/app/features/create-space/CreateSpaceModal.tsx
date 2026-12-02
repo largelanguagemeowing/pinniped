@@ -23,6 +23,7 @@ import {
 } from '../../state/hooks/createSpaceModal';
 import { CreateSpaceModalState } from '../../state/createSpaceModal';
 import { stopPropagation } from '../../utils/keyboard';
+import { DialogBoundary } from '../../components/DialogBoundary';
 
 type CreateSpaceModalProps = {
   state: CreateSpaceModalState;
@@ -89,7 +90,12 @@ function CreateSpaceModal({ state }: CreateSpaceModalProps) {
 
 export function CreateSpaceModalRenderer() {
   const state = useCreateSpaceModalState();
+  const close = useCloseCreateSpaceModal();
 
   if (!state) return null;
-  return <CreateSpaceModal state={state} />;
+  return (
+    <DialogBoundary dismiss={close}>
+      <CreateSpaceModal state={state} />
+    </DialogBoundary>
+  );
 }

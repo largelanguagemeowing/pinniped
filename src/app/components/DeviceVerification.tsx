@@ -30,6 +30,7 @@ import {
 } from '../hooks/useVerificationRequest';
 import { AsyncStatus, useAsyncCallback } from '../hooks/useAsyncCallback';
 import { ContainerColor } from '../styles/ContainerColor.css';
+import { DialogBoundary } from './DialogBoundary';
 
 const DialogHeaderStyles: CSSProperties = {
   padding: `0 ${config.space.S200} 0 ${config.space.S400}`,
@@ -356,5 +357,15 @@ export function ReceiveSelfDeviceVerification() {
     return null;
   }
 
-  return <DeviceVerification request={request} onExit={handleExit} />;
+  return (
+    <DialogBoundary
+      dismiss={() => {
+        // the other device must not keep waiting for a dialog that is gone
+        cancelVerificationRequest(request);
+        handleExit();
+      }}
+    >
+      <DeviceVerification request={request} onExit={handleExit} />
+    </DialogBoundary>
+  );
 }

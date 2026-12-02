@@ -24,6 +24,7 @@ import {
 import { CreateRoomModalState } from '../../state/createRoomModal';
 import { stopPropagation } from '../../utils/keyboard';
 import { CreateRoomType } from '../../components/create-room/types';
+import { DialogBoundary } from '../../components/DialogBoundary';
 
 type CreateRoomModalProps = {
   state: CreateRoomModalState;
@@ -91,7 +92,12 @@ function CreateRoomModal({ state }: CreateRoomModalProps) {
 
 export function CreateRoomModalRenderer() {
   const state = useCreateRoomModalState();
+  const close = useCloseCreateRoomModal();
 
   if (!state) return null;
-  return <CreateRoomModal state={state} />;
+  return (
+    <DialogBoundary dismiss={close}>
+      <CreateRoomModal state={state} />
+    </DialogBoundary>
+  );
 }

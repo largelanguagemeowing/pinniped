@@ -61,6 +61,7 @@ import { useKeyDown } from '../../hooks/useKeyDown';
 import { useMediaAuthentication } from '../../hooks/useMediaAuthentication';
 import { KeySymbol } from '../../utils/key-symbol';
 import { isMacOS } from '../../utils/user-agent';
+import { DialogBoundary } from '../../components/DialogBoundary';
 
 enum SearchRoomType {
   Rooms = '#',
@@ -455,5 +456,11 @@ export function SearchModalRenderer() {
     )
   );
 
-  return opened && <Search requestClose={() => setOpen(false)} />;
+  return (
+    opened && (
+      <DialogBoundary dismiss={() => setOpen(false)}>
+        <Search requestClose={() => setOpen(false)} />
+      </DialogBoundary>
+    )
+  );
 }
