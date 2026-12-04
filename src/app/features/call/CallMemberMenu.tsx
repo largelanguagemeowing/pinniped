@@ -5,7 +5,7 @@ import { useMatrixClient } from '../../hooks/useMatrixClient';
 import { useSetting } from '../../state/hooks/settings';
 import { settingsAtom } from '../../state/settings';
 import { useOpenUserRoomProfile } from '../../state/hooks/userRoomProfile';
-import { VolumeSlider, volumeSliderPercent } from '../../components/slider';
+import { VolumeSlider, volumePercent } from '../../components/slider';
 import { getDMRoomFor } from '../../utils/matrix';
 import { getHomeRoomPath } from '../../pages/pathUtils';
 import type { Call } from '../../plugins/call/Call';
@@ -13,8 +13,8 @@ import { useBehavior } from '../../plugins/call/engine/useBehavior';
 import { copyToClipboard } from '../../utils/dom';
 import * as css from './styles.css';
 
-/** Up to 200%: past 100% the call amplifies the voice. */
-const MAX_USER_VOLUME = 2;
+/** ×4, heard as 200%: twice as loud. Past 100% the call amplifies the voice. */
+const MAX_USER_VOLUME = 4;
 
 type CheckItemProps = { label: string; checked: boolean; onToggle: () => void };
 function CheckItem({ label, checked, onToggle }: CheckItemProps) {
@@ -135,7 +135,7 @@ export function CallMemberMenu({ roomId, userId, cords, call, requestClose }: Ca
             <Box justifyContent="SpaceBetween">
               <Text size="L400">User Volume</Text>
               <Text size="T200" priority="300">
-                {volumeSliderPercent(volume, MAX_USER_VOLUME).toFixed(1)}%
+                {volumePercent(volume).toFixed(1)}%
               </Text>
             </Box>
             <VolumeSlider

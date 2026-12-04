@@ -56,7 +56,7 @@ function useRemoteAudioTracks(room: LivekitRoom): TrackReference[] {
 interface TrackAudioProps {
   publication: RemoteTrackPublication;
   kind: AudioTrackKind;
-  /** This listener's gain for the track: 0 silent, 1 unchanged, up to 2. */
+  /** This listener's gain for the track: 0 silent, 1 unchanged, up to 4. */
   level: number;
   /** Deafened: the server stops sending the track. */
   muted: boolean;

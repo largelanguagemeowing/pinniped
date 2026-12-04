@@ -14,7 +14,7 @@ export const audioTrackKind = (source: Track.Source, trackName: string): AudioTr
 
 /** This listener's own audio choices. */
 export interface ListenerAudio {
-  /** Voice level per Matrix user, 0 when muted; absent means 1. Up to 2. */
+  /** Voice level per Matrix user, 0 when muted; absent means 1. Up to 4. */
   userVolumes: Record<string, number>;
   /** How loud soundboard sounds are, 0-1. */
   soundboardVolume: number;
@@ -25,7 +25,7 @@ export interface ListenerAudio {
 
 export interface TrackPlayback {
   /**
-   * The gain this client applies: 0 silent, 1 unchanged, up to 2. Shared-screen audio stays at
+   * The gain this client applies: 0 silent, 1 unchanged, up to 4. Shared-screen audio stays at
    * 1: the stream's own volume control (the participant's track volume) sets it.
    */
   level: number;
