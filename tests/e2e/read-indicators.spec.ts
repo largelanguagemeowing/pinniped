@@ -210,3 +210,11 @@ test('Jump to Unread takes the reader to the first message they have not read', 
   await peer.waitForTimeout(2_000);
   await expect(first).toBeInViewport();
 });
+
+test('a message only the reader themselves has read says "You are following the conversation"', async () => {
+  await leaveChat(peer);
+  await openChat(user);
+  await sendMessage(user, `read by nobody else ${Date.now()}`);
+  await user.reload();
+  await expect(followingBar(user)).toHaveText('You are following the conversation.');
+});

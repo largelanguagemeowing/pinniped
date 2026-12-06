@@ -49,7 +49,9 @@ export const RoomViewFollowing = as<'div', RoomViewFollowingProps>(
       !isPrivateReceipt(room.roomId) && latestEventReaders.includes(mx.getUserId() ?? '');
     const parts = names.slice(0, 3);
     if (names.length > 3) parts.push(`${names.length - 3} others`);
-    if (selfFollowing) parts.push('you');
+    if (selfFollowing) parts.push(parts.length === 0 ? 'You' : 'you');
+    // a lone name is singular, but "you" takes the plural
+    const plural = parts.length > 1 || selfFollowing;
 
     const eventId = latestEvent?.getId();
 
@@ -98,9 +100,7 @@ export const RoomViewFollowing = as<'div', RoomViewFollowingProps>(
                   </React.Fragment>
                 ))}
                 <Text as="span" size="Inherit" priority="300">
-                  {parts.length === 1
-                    ? ' is following the conversation.'
-                    : ' are following the conversation.'}
+                  {plural ? ' are following the conversation.' : ' is following the conversation.'}
                 </Text>
               </Text>
             </>
