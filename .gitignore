@@ -42,3 +42,6 @@ electron/updater.bundle.cjs
 tests/call-stage-harness/out/
 
 /docs/
+
+# Claude Code local state
+/.claude/
