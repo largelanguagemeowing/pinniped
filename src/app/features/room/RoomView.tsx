@@ -58,6 +58,7 @@ const shouldFocusMessageField = (evt: KeyboardEvent): boolean => {
 export function RoomView({ eventId }: { eventId?: string }) {
   const roomInputRef = useRef<HTMLDivElement>(null);
   const roomViewRef = useRef<HTMLDivElement>(null);
+  const openEventRef = useRef<((eventId: string) => void) | undefined>(undefined);
 
   const isPrivateReceipt = usePrivateReceipt();
 
@@ -104,6 +105,7 @@ export function RoomView({ eventId }: { eventId?: string }) {
             eventId={eventId}
             roomInputRef={roomInputRef}
             editor={editor}
+            openEventRef={openEventRef}
           />
           <RoomViewTyping room={room} />
         </ExportAnchorProvider>
@@ -124,6 +126,7 @@ export function RoomView({ eventId }: { eventId?: string }) {
                   editor={editor}
                   roomId={roomId}
                   fileDropContainerRef={roomViewRef}
+                  onOpenReply={(evtId) => openEventRef.current?.(evtId)}
                   ref={roomInputRef}
                 />
               )}

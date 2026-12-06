@@ -2,6 +2,7 @@ import React, {
   ClipboardEventHandler,
   Dispatch,
   MouseEventHandler,
+  MutableRefObject,
   RefObject,
   SetStateAction,
   useCallback,
@@ -183,6 +184,8 @@ type RoomTimelineProps = {
   eventId?: string;
   roomInputRef: RefObject<HTMLElement | null>;
   editor: Editor;
+  // set to a function that scrolls to (loading if needed) an event of this timeline
+  openEventRef?: MutableRefObject<((eventId: string) => void) | undefined>;
 };
 
 const PAGINATION_LIMIT = 80;
@@ -408,7 +411,13 @@ const getEmptyTimeline = () => ({
   linkedTimelines: [],
 });
 
-export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimelineProps) {
+export function RoomTimeline({
+  room,
+  eventId,
+  roomInputRef,
+  editor,
+  openEventRef,
+}: RoomTimelineProps) {
   const mx = useMatrixClient();
   const useAuthentication = useMediaAuthentication();
   const isPrivateReceipt = usePrivateReceipt();
@@ -717,6 +726,15 @@ export function RoomTimeline({ room, eventId, roomInputRef, editor }: RoomTimeli
     },
     [room, timeline, scrollToItem, loadEventTimeline]
   );
+
+  useEffect(() => {
+    if (!openEventRef) return undefined;
+    const ref = openEventRef;
+    ref.current = (evtId) => handleOpenEvent(evtId);
+    return () => {
+      ref.current = undefined;
+    };
+  }, [openEventRef, handleOpenEvent]);
 
   useLiveTimelineRefresh(
     room,

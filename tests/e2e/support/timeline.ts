@@ -205,3 +205,19 @@ export async function pointAtTimeline(page: Page): Promise<void> {
   });
   await page.mouse.move(box.x + 60, box.y + box.height / 3);
 }
+
+/** True when the event's row lies fully inside the timeline's viewport. */
+export const rowInView = (page: Page, eventId: string): Promise<boolean> =>
+  withTimelineScroller(
+    page,
+    (s, id) => {
+      const row = Array.from(s.querySelectorAll<HTMLElement>('[data-message-id]')).find(
+        (r) => r.getAttribute('data-message-id') === id
+      );
+      if (!row) return false;
+      const box = s.getBoundingClientRect();
+      const rect = row.getBoundingClientRect();
+      return rect.top >= box.top && rect.bottom <= box.bottom;
+    },
+    eventId
+  );

@@ -154,9 +154,10 @@ interface RoomInputProps {
   fileDropContainerRef: RefObject<HTMLElement | null>;
   roomId: string;
   room: Room;
+  onOpenReply: (eventId: string) => void;
 }
 export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
-  ({ editor, fileDropContainerRef, roomId, room }, ref) => {
+  ({ editor, fileDropContainerRef, roomId, room, onOpenReply }, ref) => {
     const mx = useMatrixClient();
     const store = useStore();
     const useAuthentication = useMediaAuthentication();
@@ -728,6 +729,9 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                     <Box direction="Row" gap="200" alignItems="Center">
                       {replyDraft.relation?.rel_type === RelationType.Thread && <ThreadIndicator />}
                       <ReplyLayout
+                        as="button"
+                        type="button"
+                        onClick={() => onOpenReply(replyDraft.eventId)}
                         userColor={replyUsernameColor}
                         username={
                           <Text size="T300" truncate>

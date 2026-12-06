@@ -3,7 +3,7 @@ import { signIn } from './support/auth';
 import { e2eCredentials } from './support/env';
 import { matrixRequest } from './support/matrix';
 import { createRoom, leaveRooms, roomPath } from './support/rooms';
-import { distanceFromBottom, rowTop, seedMessages, withTimelineScroller } from './support/timeline';
+import { distanceFromBottom, rowInView, rowTop, seedMessages } from './support/timeline';
 
 // The pinned message is mid-history, several pages from both ends of the room: a jump there loads
 // older messages above it while the view is held on it, and must not follow them to the top.
@@ -35,22 +35,6 @@ test.afterAll(async () => {
   await page.context().close();
 });
 
-/** True when the event's row lies fully inside the timeline's viewport. */
-const rowInView = (eventId: string): Promise<boolean> =>
-  withTimelineScroller(
-    page,
-    (s, id) => {
-      const row = Array.from(s.querySelectorAll<HTMLElement>('[data-message-id]')).find(
-        (r) => r.getAttribute('data-message-id') === id
-      );
-      if (!row) return false;
-      const box = s.getBoundingClientRect();
-      const rect = row.getBoundingClientRect();
-      return rect.top >= box.top && rect.bottom <= box.bottom;
-    },
-    eventId
-  );
-
 test('opening an old pinned message scrolls the timeline to it', async () => {
   test.setTimeout(60_000);
   const pinnedId = eventIds[PINNED_INDEX];
@@ -67,11 +51,11 @@ test('opening an old pinned message scrolls the timeline to it', async () => {
   await page.getByRole('button', { name: 'Open', exact: true }).click();
 
   // the view settles on the message while older ones load above it
-  await expect.poll(() => rowInView(pinnedId), { timeout: 15_000 }).toBe(true);
+  await expect.poll(() => rowInView(page, pinnedId), { timeout: 15_000 }).toBe(true);
   await page.waitForTimeout(1_500);
 
   // it is still in view, the URL names it, and the timeline left the newest messages
-  expect(await rowInView(pinnedId)).toBe(true);
+  expect(await rowInView(page, pinnedId)).toBe(true);
   expect(decodeURIComponent(new URL(page.url()).pathname)).toBe(
     decodeURIComponent(`${roomPath(roomId)}/${pinnedId}`)
   );
