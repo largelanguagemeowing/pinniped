@@ -1,7 +1,7 @@
-import React, { KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { Editor } from 'slate';
-import { Avatar, Icon, Icons, MenuItem, Text } from 'folds';
-import { JoinRule, MatrixClient } from 'matrix-js-sdk';
+import { Avatar, Icon, Icons, Text } from 'folds';
+import { JoinRule, MatrixClient, Room } from 'matrix-js-sdk';
 import { useAtomValue } from 'jotai';
 
 import { createMentionElement, moveCursor, replaceWithElement } from '../utils';
@@ -9,11 +9,10 @@ import { getDirectRoomAvatarUrl, getRoomName } from '../../../utils/room';
 import { useMatrixClient } from '../../../hooks/useMatrixClient';
 import { AutocompleteQuery } from './autocompleteQuery';
 import { AutocompleteMenu } from './AutocompleteMenu';
-import { useAutocompleteEnter } from './useAutocompleteEnter';
+import { AutocompleteItem } from './AutocompleteItem';
+import { useAutocompleteNavigation } from './useAutocompleteNavigation';
 import { getMxIdServer, isRoomAlias } from '../../../utils/matrix';
 import { UseAsyncSearchOptions, useAsyncSearch } from '../../../hooks/useAsyncSearch';
-import { onTabPress } from '../../../utils/keyboard';
-import { useKeyDown } from '../../../hooks/useKeyDown';
 import { mDirectAtom } from '../../../state/mDirectList';
 import { allRoomsAtom } from '../../../state/room-list/roomList';
 import { factoryRoomIdByActivity } from '../../../utils/sort';
@@ -28,25 +27,17 @@ const roomAliasFromQueryText = (mx: MatrixClient, text: string) =>
     : `#${text}${text.endsWith(':') ? '' : ':'}${getMxIdServer(mx.getUserId() ?? '')}`;
 
 function UnknownRoomMentionItem({
-  query,
+  roomAlias,
   handleAutocomplete,
 }: {
-  query: AutocompleteQuery<string>;
+  roomAlias: string;
   handleAutocomplete: MentionAutoCompleteHandler;
 }) {
-  const mx = useMatrixClient();
-  const roomAlias: string = roomAliasFromQueryText(mx, query.text);
-
-  const handleSelect = () => handleAutocomplete(roomAlias, roomAlias);
-
   return (
-    <MenuItem
-      as="button"
-      radii="300"
-      // It is the only row, so it is always the best match.
-      aria-pressed
-      onKeyDown={(evt: ReactKeyboardEvent<HTMLButtonElement>) => onTabPress(evt, handleSelect)}
-      onClick={handleSelect}
+    <AutocompleteItem
+      // the only row
+      active
+      onSelect={() => handleAutocomplete(roomAlias, roomAlias)}
       before={
         <Avatar size="200">
           <Icon src={Icons.Hash} size="100" />
@@ -56,7 +47,7 @@ function UnknownRoomMentionItem({
       <Text style={{ flexGrow: 1 }} size="B400">
         {roomAlias}
       </Text>
-    </MenuItem>
+    </AutocompleteItem>
   );
 }
 
@@ -126,49 +117,35 @@ export function RoomMentionAutocomplete({
     requestClose();
   };
 
-  const acceptFirst = () => {
-    if (autoCompleteRoomIds.length === 0) {
-      const alias = roomAliasFromQueryText(mx, query.text);
-      handleAutocomplete(alias, alias);
-      return;
-    }
-    const rId = autoCompleteRoomIds[0];
-    const r = mx.getRoom(rId);
-    const name = r?.name ?? rId;
-    handleAutocomplete(r?.getCanonicalAlias() ?? rId, name);
-  };
+  // the rooms shown; a query matching none offers the alias it spells
+  const rooms = autoCompleteRoomIds.flatMap((rId) => mx.getRoom(rId) ?? []);
+  const fallbackAlias = rooms.length === 0 ? roomAliasFromQueryText(mx, query.text) : undefined;
 
-  useKeyDown(window, (evt: KeyboardEvent) => {
-    onTabPress(evt, acceptFirst);
+  const handleSelectRoom = (room: Room) =>
+    handleAutocomplete(room.getCanonicalAlias() ?? room.roomId, getRoomName(room));
+
+  const activeIndex = useAutocompleteNavigation({
+    count: fallbackAlias ? 1 : rooms.length,
+    resetKey: query.text,
+    accept: (index) =>
+      fallbackAlias
+        ? handleAutocomplete(fallbackAlias, fallbackAlias)
+        : handleSelectRoom(rooms[index]),
   });
-
-  // The room list always exposes at least the unknown room fallback, so Enter
-  // can always accept a suggestion.
-  useAutocompleteEnter({ hasItems: true, accept: acceptFirst });
 
   return (
     <AutocompleteMenu headerContent={<Text size="L400">Rooms</Text>} requestClose={requestClose}>
-      {autoCompleteRoomIds.length === 0 ? (
-        <UnknownRoomMentionItem query={query} handleAutocomplete={handleAutocomplete} />
+      {fallbackAlias ? (
+        <UnknownRoomMentionItem roomAlias={fallbackAlias} handleAutocomplete={handleAutocomplete} />
       ) : (
-        autoCompleteRoomIds.map((rId, index) => {
-          const room = mx.getRoom(rId);
-          if (!room) return null;
+        rooms.map((room, index) => {
           const dm = mDirects.has(room.roomId);
 
-          const handleSelect = () =>
-            handleAutocomplete(room.getCanonicalAlias() ?? rId, getRoomName(room));
-
           return (
-            <MenuItem
-              key={rId}
-              as="button"
-              radii="300"
-              aria-pressed={index === 0}
-              onKeyDown={(evt: ReactKeyboardEvent<HTMLButtonElement>) =>
-                onTabPress(evt, handleSelect)
-              }
-              onClick={handleSelect}
+            <AutocompleteItem
+              key={room.roomId}
+              active={index === activeIndex}
+              onSelect={() => handleSelectRoom(room)}
               after={
                 <Text size="T200" priority="300" truncate>
                   {room.getCanonicalAlias() ?? ''}
@@ -199,7 +176,7 @@ export function RoomMentionAutocomplete({
               <Text style={{ flexGrow: 1 }} size="B400" truncate>
                 {getRoomName(room)}
               </Text>
-            </MenuItem>
+            </AutocompleteItem>
           );
         })
       )}

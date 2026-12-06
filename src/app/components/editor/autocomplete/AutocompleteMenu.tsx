@@ -1,11 +1,7 @@
-import React, { ReactNode } from 'react';
-import FocusTrap from 'focus-trap-react';
-import { isKeyHotkey } from 'is-hotkey';
+import React, { ReactNode, useEffect, useRef } from 'react';
 import { Header, Menu, Scroll, config } from 'folds';
 
 import * as css from './AutocompleteMenu.css';
-import { preventScrollWithArrowKey, stopPropagation } from '../../../utils/keyboard';
-import { useAlive } from '../../../hooks/useAlive';
 
 type AutocompleteMenuProps = {
   requestClose: () => void;
@@ -13,39 +9,29 @@ type AutocompleteMenuProps = {
   children: ReactNode;
 };
 export function AutocompleteMenu({ headerContent, requestClose, children }: AutocompleteMenuProps) {
-  const alive = useAlive();
+  const containerRef = useRef<HTMLDivElement>(null);
 
-  const handleDeactivate = () => {
-    if (alive()) {
-      // The component is unmounted so we will not call for `requestClose`
+  // a press anywhere outside the menu closes it
+  useEffect(() => {
+    const handlePointerDown = (evt: PointerEvent) => {
+      if (evt.target instanceof Node && containerRef.current?.contains(evt.target)) return;
       requestClose();
-    }
-  };
+    };
+    document.addEventListener('pointerdown', handlePointerDown, true);
+    return () => document.removeEventListener('pointerdown', handlePointerDown, true);
+  }, [requestClose]);
 
   return (
     <div className={css.AutocompleteMenuBase}>
-      <div className={css.AutocompleteMenuContainer}>
-        <FocusTrap
-          focusTrapOptions={{
-            initialFocus: false,
-            onPostDeactivate: handleDeactivate,
-            returnFocusOnDeactivate: false,
-            clickOutsideDeactivates: true,
-            allowOutsideClick: true,
-            isKeyForward: (evt: KeyboardEvent) => isKeyHotkey('arrowdown', evt),
-            isKeyBackward: (evt: KeyboardEvent) => isKeyHotkey('arrowup', evt),
-            escapeDeactivates: stopPropagation,
-          }}
-        >
-          <Menu className={css.AutocompleteMenu}>
-            <Header className={css.AutocompleteMenuHeader} size="400">
-              {headerContent}
-            </Header>
-            <Scroll style={{ flexGrow: 1 }} onKeyDown={preventScrollWithArrowKey}>
-              <div style={{ padding: config.space.S200 }}>{children}</div>
-            </Scroll>
-          </Menu>
-        </FocusTrap>
+      <div className={css.AutocompleteMenuContainer} ref={containerRef}>
+        <Menu className={css.AutocompleteMenu}>
+          <Header className={css.AutocompleteMenuHeader} size="400">
+            {headerContent}
+          </Header>
+          <Scroll style={{ flexGrow: 1 }}>
+            <div style={{ padding: config.space.S200 }}>{children}</div>
+          </Scroll>
+        </Menu>
       </div>
     </div>
   );

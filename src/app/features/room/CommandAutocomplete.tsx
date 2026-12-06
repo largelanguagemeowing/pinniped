@@ -1,20 +1,19 @@
-import React, { KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { Editor } from 'slate';
-import { Box, config, MenuItem, Text } from 'folds';
+import { Box, config, Text } from 'folds';
 import { Room } from 'matrix-js-sdk';
 import { Command, useCommands } from '../../hooks/useCommands';
 import {
+  AutocompleteItem,
   AutocompleteMenu,
   AutocompleteQuery,
   createCommandElement,
   moveCursor,
   replaceWithElement,
+  useAutocompleteNavigation,
 } from '../../components/editor';
 import { UseAsyncSearchOptions, useAsyncSearch } from '../../hooks/useAsyncSearch';
 import { useMatrixClient } from '../../hooks/useMatrixClient';
-import { useKeyDown } from '../../hooks/useKeyDown';
-import { useAutocompleteEnter } from '../../components/editor/autocomplete/useAutocompleteEnter';
-import { onTabPress } from '../../utils/keyboard';
 
 type CommandAutoCompleteHandler = (commandName: string) => void;
 
@@ -61,19 +60,11 @@ export function CommandAutocomplete({
     requestClose();
   };
 
-  const acceptFirst = () => {
-    if (autoCompleteNames.length === 0) return;
-    const cmdName = autoCompleteNames[0];
-    handleAutocomplete(cmdName);
-  };
-
-  useKeyDown(window, (evt: KeyboardEvent) => {
-    onTabPress(evt, acceptFirst);
+  const activeIndex = useAutocompleteNavigation({
+    count: autoCompleteNames.length,
+    resetKey: query.text,
+    accept: (index) => handleAutocomplete(autoCompleteNames[index]),
   });
-
-  // Only intercept Enter when there is a command to accept; otherwise let the
-  // editor keep its default behaviour (e.g. sending the message).
-  useAutocompleteEnter({ hasItems: autoCompleteNames.length > 0, accept: acceptFirst });
 
   return autoCompleteNames.length === 0 ? null : (
     <AutocompleteMenu
@@ -84,16 +75,12 @@ export function CommandAutocomplete({
       }
       requestClose={requestClose}
     >
-      {autoCompleteNames.map((commandName) => (
-        <MenuItem
+      {autoCompleteNames.map((commandName, index) => (
+        <AutocompleteItem
           key={commandName}
-          as="button"
-          radii="300"
+          active={index === activeIndex}
           style={{ height: 'unset' }}
-          onKeyDown={(evt: ReactKeyboardEvent<HTMLButtonElement>) =>
-            onTabPress(evt, () => handleAutocomplete(commandName))
-          }
-          onClick={() => handleAutocomplete(commandName)}
+          onSelect={() => handleAutocomplete(commandName)}
         >
           <Box
             style={{ padding: `${config.space.S300} 0` }}
@@ -109,7 +96,7 @@ export function CommandAutocomplete({
               {commands[commandName].description}
             </Text>
           </Box>
-        </MenuItem>
+        </AutocompleteItem>
       ))}
     </AutocompleteMenu>
   );

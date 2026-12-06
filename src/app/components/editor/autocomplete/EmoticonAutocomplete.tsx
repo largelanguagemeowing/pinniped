@@ -1,19 +1,18 @@
-import React, { KeyboardEvent as ReactKeyboardEvent, useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Editor } from 'slate';
-import { Box, MenuItem, Text, toRem } from 'folds';
+import { Box, Text, toRem } from 'folds';
 import { Room } from 'matrix-js-sdk';
 
 import { AutocompleteQuery } from './autocompleteQuery';
 import { AutocompleteMenu } from './AutocompleteMenu';
-import { useAutocompleteEnter } from './useAutocompleteEnter';
+import { AutocompleteItem } from './AutocompleteItem';
+import { useAutocompleteNavigation } from './useAutocompleteNavigation';
 import { useMatrixClient } from '../../../hooks/useMatrixClient';
 import { UseAsyncSearchOptions, useAsyncSearch } from '../../../hooks/useAsyncSearch';
-import { onTabPress } from '../../../utils/keyboard';
 import { createEmoticonElement, moveCursor, replaceWithElement } from '../utils';
 import { useRecentEmoji } from '../../../hooks/useRecentEmoji';
 import { useRelevantImagePacks } from '../../../hooks/useImagePacks';
 import { IEmoji, emojis } from '../../../plugins/emoji';
-import { useKeyDown } from '../../../hooks/useKeyDown';
 import { mxcUrlToHttp } from '../../../utils/matrix';
 import { useMediaAuthentication } from '../../../hooks/useMediaAuthentication';
 import { ImageUsage, PackImageReader } from '../../../plugins/custom-emoji';
@@ -75,20 +74,17 @@ export function EmoticonAutocomplete({
     requestClose();
   };
 
-  const acceptFirst = () => {
-    if (autoCompleteEmoticon.length === 0) return;
-    const emoticon = autoCompleteEmoticon[0];
-    const key = 'url' in emoticon ? emoticon.url : emoticon.unicode;
-    handleAutocomplete(key, emoticon.shortcode);
+  const accept = (index: number) => {
+    const emoticon = autoCompleteEmoticon[index];
+    if (!emoticon) return;
+    handleAutocomplete('url' in emoticon ? emoticon.url : emoticon.unicode, emoticon.shortcode);
   };
 
-  useKeyDown(window, (evt: KeyboardEvent) => {
-    onTabPress(evt, acceptFirst);
+  const activeIndex = useAutocompleteNavigation({
+    count: autoCompleteEmoticon.length,
+    resetKey: query.text,
+    accept,
   });
-
-  // Only intercept Enter when there is an emoji to accept; otherwise let the
-  // editor keep its default behaviour (e.g. sending the message).
-  useAutocompleteEnter({ hasItems: autoCompleteEmoticon.length > 0, accept: acceptFirst });
 
   return autoCompleteEmoticon.length === 0 ? null : (
     <AutocompleteMenu headerContent={<Text size="L400">Emojis</Text>} requestClose={requestClose}>
@@ -98,15 +94,10 @@ export function EmoticonAutocomplete({
         const customEmojiUrl = mxcUrlToHttp(mx, key, useAuthentication);
 
         return (
-          <MenuItem
+          <AutocompleteItem
             key={emoticon.shortcode + key}
-            as="button"
-            radii="300"
-            aria-pressed={index === 0}
-            onKeyDown={(evt: ReactKeyboardEvent<HTMLButtonElement>) =>
-              onTabPress(evt, () => handleAutocomplete(key, emoticon.shortcode))
-            }
-            onClick={() => handleAutocomplete(key, emoticon.shortcode)}
+            active={index === activeIndex}
+            onSelect={() => handleAutocomplete(key, emoticon.shortcode)}
             before={
               isCustomEmoji && customEmojiUrl ? (
                 <Box
@@ -131,7 +122,7 @@ export function EmoticonAutocomplete({
             <Text style={{ flexGrow: 1 }} size="B400" truncate>
               :{emoticon.shortcode}:
             </Text>
-          </MenuItem>
+          </AutocompleteItem>
         );
       })}
     </AutocompleteMenu>

@@ -22,10 +22,9 @@ vi.mock('../../src/app/hooks/useMatrixClient', () => ({ useMatrixClient: () => m
 vi.mock('../../src/app/components/editor/autocomplete/AutocompleteMenu', () => ({
   AutocompleteMenu: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
-vi.mock('../../src/app/components/editor/autocomplete/useAutocompleteEnter', () => ({
-  useAutocompleteEnter: () => undefined,
+vi.mock('../../src/app/components/editor/autocomplete/useAutocompleteNavigation', () => ({
+  useAutocompleteNavigation: () => 0,
 }));
-vi.mock('../../src/app/hooks/useKeyDown', () => ({ useKeyDown: () => undefined }));
 vi.mock('../../src/app/components/room-avatar', () => ({
   RoomAvatar: () => null,
   RoomIcon: () => null,

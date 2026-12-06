@@ -1,11 +1,12 @@
-import React, { useEffect, KeyboardEvent as ReactKeyboardEvent } from 'react';
+import React, { useEffect } from 'react';
 import { Editor } from 'slate';
-import { Avatar, Icon, Icons, MenuItem, Text } from 'folds';
+import { Avatar, Icon, Icons, Text } from 'folds';
 import { MatrixClient, Room, RoomMember } from 'matrix-js-sdk';
 
 import { AutocompleteQuery } from './autocompleteQuery';
 import { AutocompleteMenu } from './AutocompleteMenu';
-import { useAutocompleteEnter } from './useAutocompleteEnter';
+import { AutocompleteItem } from './AutocompleteItem';
+import { useAutocompleteNavigation } from './useAutocompleteNavigation';
 import { useRoomMembers } from '../../../hooks/useRoomMembers';
 import { useMatrixClient } from '../../../hooks/useMatrixClient';
 import {
@@ -13,9 +14,7 @@ import {
   UseAsyncSearchOptions,
   useAsyncSearch,
 } from '../../../hooks/useAsyncSearch';
-import { onTabPress } from '../../../utils/keyboard';
 import { createMentionElement, moveCursor, replaceWithElement } from '../utils';
-import { useKeyDown } from '../../../hooks/useKeyDown';
 import { getMxIdLocalPart, getMxIdServer, isUserId } from '../../../utils/matrix';
 import { getMemberDisplayName, getMemberSearchStr } from '../../../utils/room';
 import { UserAvatar } from '../../user-avatar';
@@ -41,14 +40,9 @@ function UnknownMentionItem({
   handleAutocomplete: MentionAutoCompleteHandler;
 }) {
   return (
-    <MenuItem
-      as="button"
-      radii="300"
-      aria-pressed={active}
-      onKeyDown={(evt: ReactKeyboardEvent<HTMLButtonElement>) =>
-        onTabPress(evt, () => handleAutocomplete(userId, name))
-      }
-      onClick={() => handleAutocomplete(userId, name)}
+    <AutocompleteItem
+      active={active}
+      onSelect={() => handleAutocomplete(userId, name)}
       before={
         <Avatar size="200">
           <UserAvatar
@@ -61,9 +55,11 @@ function UnknownMentionItem({
       <Text style={{ flexGrow: 1 }} size="B400">
         {name}
       </Text>
-    </MenuItem>
+    </AutocompleteItem>
   );
 }
+
+type MentionOption = { userId: string; name: string; member?: RoomMember };
 
 type UserMentionAutocompleteProps = {
   room: Room;
@@ -121,91 +117,77 @@ export function UserMentionAutocomplete({
     requestClose();
   };
 
-  const acceptFirst = () => {
-    if (query.text === 'room') {
-      handleAutocomplete(roomAliasOrId, '@room');
-      return;
-    }
-    if (autoCompleteMembers.length === 0) {
-      const userId = userIdFromQueryText(mx, query.text);
-      handleAutocomplete(userId, userId);
-      return;
-    }
-    const roomMember = autoCompleteMembers[0];
-    handleAutocomplete(roomMember.userId, roomMember.name);
-  };
-
-  useKeyDown(window, (evt: KeyboardEvent) => {
-    onTabPress(evt, acceptFirst);
-  });
-
-  // The mention list always exposes at least the unknown user fallback, so
-  // Enter can always accept a suggestion.
-  useAutocompleteEnter({ hasItems: true, accept: acceptFirst });
-
-  // The row Tab and Enter accept (see `acceptFirst`) is the best match, so it
-  // is the one highlighted. A `room` query puts @room first.
-  const bestIsRoom = query.text === 'room';
-
   const getName = (member: RoomMember) =>
     getMemberDisplayName(room, member.userId) ?? getMxIdLocalPart(member.userId) ?? member.userId;
 
+  // The rows in the order shown; Enter and Tab accept the active one. A `room` query puts @room
+  // first, and a query matching no member offers the user it spells.
+  const options: MentionOption[] = [];
+  if (query.text === 'room') options.push({ userId: roomAliasOrId, name: '@room' });
+  if (autoCompleteMembers.length === 0) {
+    const userId = userIdFromQueryText(mx, query.text);
+    options.push({ userId, name: userId });
+  } else {
+    options.push(
+      ...autoCompleteMembers.map((member) => ({
+        userId: member.userId,
+        name: getName(member),
+        member,
+      }))
+    );
+  }
+
+  const activeIndex = useAutocompleteNavigation({
+    count: options.length,
+    resetKey: query.text,
+    accept: (index) => handleAutocomplete(options[index].userId, options[index].name),
+  });
+
   return (
     <AutocompleteMenu headerContent={<Text size="L400">Mentions</Text>} requestClose={requestClose}>
-      {query.text === 'room' && (
-        <UnknownMentionItem
-          userId={roomAliasOrId}
-          name="@room"
-          active
-          handleAutocomplete={handleAutocomplete}
-        />
-      )}
-      {autoCompleteMembers.length === 0 ? (
-        <UnknownMentionItem
-          userId={userIdFromQueryText(mx, query.text)}
-          name={userIdFromQueryText(mx, query.text)}
-          active={!bestIsRoom}
-          handleAutocomplete={handleAutocomplete}
-        />
-      ) : (
-        autoCompleteMembers.map((roomMember, index) => {
-          const avatarMxcUrl = roomMember.getMxcAvatarUrl();
-          const avatarUrl = avatarMxcUrl
-            ? mx.mxcUrlToHttp(avatarMxcUrl, 32, 32, 'crop', undefined, false, useAuthentication)
-            : undefined;
+      {options.map(({ userId, name, member }, index) => {
+        if (!member) {
           return (
-            <MenuItem
-              key={roomMember.userId}
-              as="button"
-              radii="300"
-              aria-pressed={!bestIsRoom && index === 0}
-              onKeyDown={(evt: ReactKeyboardEvent<HTMLButtonElement>) =>
-                onTabPress(evt, () => handleAutocomplete(roomMember.userId, getName(roomMember)))
-              }
-              onClick={() => handleAutocomplete(roomMember.userId, getName(roomMember))}
-              after={
-                <Text size="T200" priority="300" truncate>
-                  {roomMember.userId}
-                </Text>
-              }
-              before={
-                <Avatar size="200">
-                  <UserAvatar
-                    userId={roomMember.userId}
-                    src={avatarUrl ?? undefined}
-                    alt={getName(roomMember)}
-                    renderFallback={() => <Icon size="50" src={Icons.User} filled />}
-                  />
-                </Avatar>
-              }
-            >
-              <Text style={{ flexGrow: 1 }} size="B400" truncate>
-                {getName(roomMember)}
-              </Text>
-            </MenuItem>
+            <UnknownMentionItem
+              key={userId}
+              userId={userId}
+              name={name}
+              active={index === activeIndex}
+              handleAutocomplete={handleAutocomplete}
+            />
           );
-        })
-      )}
+        }
+        const avatarMxcUrl = member.getMxcAvatarUrl();
+        const avatarUrl = avatarMxcUrl
+          ? mx.mxcUrlToHttp(avatarMxcUrl, 32, 32, 'crop', undefined, false, useAuthentication)
+          : undefined;
+        return (
+          <AutocompleteItem
+            key={userId}
+            active={index === activeIndex}
+            onSelect={() => handleAutocomplete(userId, name)}
+            after={
+              <Text size="T200" priority="300" truncate>
+                {userId}
+              </Text>
+            }
+            before={
+              <Avatar size="200">
+                <UserAvatar
+                  userId={userId}
+                  src={avatarUrl ?? undefined}
+                  alt={name}
+                  renderFallback={() => <Icon size="50" src={Icons.User} filled />}
+                />
+              </Avatar>
+            }
+          >
+            <Text style={{ flexGrow: 1 }} size="B400" truncate>
+              {name}
+            </Text>
+          </AutocompleteItem>
+        );
+      })}
     </AutocompleteMenu>
   );
 }
