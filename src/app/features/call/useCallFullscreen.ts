@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useAtom, useSetAtom } from 'jotai';
-import { callFullscreenAtom, callWindowedFullscreenAtom } from '../../state/call';
+import { useCallback, useEffect } from 'react';
+import { useAtom, useAtomValue } from 'jotai';
+import {
+  callDocumentFullscreenAtom,
+  callFullscreenAtom,
+  callWindowedFullscreenAtom,
+} from '../../state/call';
 
 const isOurs = (): boolean => document.fullscreenElement === document.documentElement;
 
@@ -23,29 +27,27 @@ export type CallFullscreen = {
  * closed) leaves both modes.
  */
 export function useCallFullscreen(): CallFullscreen {
-  const setLayoutFullscreen = useSetAtom(callFullscreenAtom);
+  const active = useAtomValue(callFullscreenAtom);
+  const [documentFullscreen, setDocumentFullscreen] = useAtom(callDocumentFullscreenAtom);
   const [windowed, setWindowed] = useAtom(callWindowedFullscreenAtom);
-  const [documentFullscreen, setDocumentFullscreen] = useState(isOurs);
 
   useEffect(() => {
+    setDocumentFullscreen(isOurs());
     const onChange = () => setDocumentFullscreen(isOurs());
     document.addEventListener('fullscreenchange', onChange);
     return () => {
       document.removeEventListener('fullscreenchange', onChange);
-      setLayoutFullscreen(false);
+      setDocumentFullscreen(false);
       setWindowed(false);
       if (isOurs()) document.exitFullscreen();
     };
-  }, [setLayoutFullscreen, setWindowed]);
-
-  const active = documentFullscreen || windowed;
-  useEffect(() => setLayoutFullscreen(active), [active, setLayoutFullscreen]);
+  }, [setDocumentFullscreen, setWindowed]);
 
   const toggle = useCallback(() => {
-    if (document.fullscreenElement) document.exitFullscreen();
+    if (documentFullscreen) document.exitFullscreen();
     else if (!windowed) document.documentElement.requestFullscreen();
     setWindowed(false);
-  }, [windowed, setWindowed]);
+  }, [documentFullscreen, windowed, setWindowed]);
 
   const toggleWindowed = useCallback(() => setWindowed((on) => !on), [setWindowed]);
 
