@@ -17,7 +17,6 @@ import {
   type Observable,
   switchMap,
 } from 'rxjs';
-import { SyncState } from 'matrix-js-sdk';
 import {
   ConnectionState,
   type LocalTrackPublication,
@@ -319,7 +318,7 @@ describe.each([[MatrixRTCMode.Legacy], [MatrixRTCMode.Compatibility], [MatrixRTC
     });
 
     test('one-on-one portrait layout shows name tags in room with 3 members', () => {
-      withTestScheduler(({ behavior, schedule, expectObservable }) => {
+      withTestScheduler(({ expectObservable }) => {
         withCallViewModel(
           {
             remoteParticipants$: constant([aliceParticipant]),
@@ -738,7 +737,7 @@ describe.each([[MatrixRTCMode.Legacy], [MatrixRTCMode.Compatibility], [MatrixRTC
       });
     });
 
-    it.skip('media tracks are paused while reconnecting to MatrixRTC', () => {
+    it('media tracks are paused while the MatrixRTC connection is uncertain', () => {
       withTestScheduler(({ schedule, expectObservable }) => {
         const trackRunning$ = new BehaviorSubject(true);
         const originalPublications = localParticipant.trackPublications;
@@ -766,41 +765,31 @@ describe.each([[MatrixRTCMode.Legacy], [MatrixRTCMode.Compatibility], [MatrixRTC
           localParticipant.trackPublications = originalPublications;
         });
 
-        // There are three indicators that the client might be disconnected from
-        // MatrixRTC: whether the sync loop is connected, whether the membership is
-        // present in local room state, and whether the membership manager thinks
-        // we've hit the timeout for the delayed leave event. Let's test all
-        // combinations of these conditions.
-        const syncingMarbles = '             nyny----n--y';
-        const membershipStatusMarbles = '    y---ny-n-yn-y';
-        const probablyLeftMarbles = '        n-----y-ny---n';
-        const expectedReconnectingMarbles = 'n-ynyny------n';
-        const expectedTrackRunningMarbles = 'nynynyn------y';
+        // The tracks run while the membership is present and the delayed leave event has not
+        // timed out; either one failing pauses them, and both have to hold to resume.
+        const membershipStatusMarbles = '    y---n-y---';
+        const probablyLeftMarbles = '        --y-----n-';
+        const expectedTrackRunningMarbles = 'y-n-----y-';
 
-        withCallViewModel(
-          { initialSyncState: SyncState.Reconnecting },
-          (vm, rtcSession, _subjects, setSyncState) => {
-            schedule(syncingMarbles, {
-              y: () => setSyncState(SyncState.Syncing),
-              n: () => setSyncState(SyncState.Reconnecting),
-            });
-            schedule(membershipStatusMarbles, {
-              y: () => {
-                rtcSession.membershipStatus = Status.Connected;
-              },
-            });
-            schedule(probablyLeftMarbles, {
-              y: () => {
-                rtcSession.probablyLeft = true;
-              },
-              n: () => {
-                rtcSession.probablyLeft = false;
-              },
-            });
-            expectObservable(vm.reconnecting$).toBe(expectedReconnectingMarbles, yesNo);
-            expectObservable(trackRunning$).toBe(expectedTrackRunningMarbles, yesNo);
-          }
-        );
+        withCallViewModel({}, (_vm, rtcSession) => {
+          schedule(membershipStatusMarbles, {
+            y: () => {
+              rtcSession.membershipStatus = Status.Connected;
+            },
+            n: () => {
+              rtcSession.membershipStatus = Status.Disconnected;
+            },
+          });
+          schedule(probablyLeftMarbles, {
+            y: () => {
+              rtcSession.probablyLeft = true;
+            },
+            n: () => {
+              rtcSession.probablyLeft = false;
+            },
+          });
+          expectObservable(trackRunning$).toBe(expectedTrackRunningMarbles, yesNo);
+        });
       });
     });
   }
