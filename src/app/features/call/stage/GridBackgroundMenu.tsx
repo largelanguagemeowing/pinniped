@@ -6,7 +6,8 @@ Please see LICENSE in the repository root for full details.
 */
 
 import React, { type ReactNode, useEffect, useRef } from 'react';
-import { Box, Checkbox, config, Menu, MenuItem, PopOut, type RectCords, Text, toRem } from 'folds';
+import { Box, config, Menu, PopOut, type RectCords, toRem } from 'folds';
+import { HideVideolessMenuItem } from '../HideVideolessMenuItem';
 
 interface Props {
   /** Where the menu opened; undefined while closed. */
@@ -45,23 +46,13 @@ function BackgroundMenu({
   return (
     <Menu ref={menuRef} style={{ minWidth: toRem(240) }}>
       <Box direction="Column" gap="100" style={{ padding: config.space.S100 }}>
-        <MenuItem
-          size="300"
-          radii="300"
-          role="menuitemcheckbox"
-          aria-checked={hideVideoless}
-          onClick={() => {
+        <HideVideolessMenuItem
+          hideVideoless={hideVideoless}
+          onToggle={() => {
             onToggleHideVideoless();
             requestClose();
           }}
-          after={
-            <Checkbox size="200" variant="Primary" checked={hideVideoless} readOnly tabIndex={-1} />
-          }
-        >
-          <Text size="B300" style={{ flexGrow: 1 }}>
-            Hide non-video participants
-          </Text>
-        </MenuItem>
+        />
       </Box>
     </Menu>
   );

@@ -2,7 +2,6 @@ import React, { MouseEventHandler, useCallback, useRef, useState } from 'react';
 import {
   Box,
   Button,
-  Checkbox,
   config,
   Icon,
   IconButton,
@@ -20,6 +19,7 @@ import { useAtomValue, useSetAtom } from 'jotai';
 import FocusTrap from 'focus-trap-react';
 import { callIdleAtom } from '../../state/call';
 import { FullscreenButton } from './FullscreenButton';
+import { HideVideolessMenuItem } from './HideVideolessMenuItem';
 import { settingsModalAtom } from '../../state/settingsModal';
 import { SettingsPages } from '../settings';
 import * as css from './styles.css';
@@ -134,27 +134,10 @@ export function CallControls({ call }: CallControlsProps) {
                   </MenuItem>
                   {/* The filter belongs to the grid layout. */}
                   {inGrid && (
-                    <MenuItem
-                      size="300"
-                      variant="Surface"
-                      radii="300"
-                      role="menuitemcheckbox"
-                      aria-checked={hideVideoless}
-                      onClick={toggleHideVideoless}
-                      after={
-                        <Checkbox
-                          size="200"
-                          variant="Primary"
-                          checked={hideVideoless}
-                          readOnly
-                          tabIndex={-1}
-                        />
-                      }
-                    >
-                      <Text size="B300" truncate style={{ flexGrow: 1 }}>
-                        Hide non-video participants
-                      </Text>
-                    </MenuItem>
+                    <HideVideolessMenuItem
+                      hideVideoless={hideVideoless}
+                      onToggle={toggleHideVideoless}
+                    />
                   )}
                   <MenuItem
                     size="300"
