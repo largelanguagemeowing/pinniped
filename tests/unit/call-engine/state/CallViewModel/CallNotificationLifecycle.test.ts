@@ -184,7 +184,7 @@ describe('waitForCallPickup$', () => {
     });
   });
 
-  it('stays null when waitForCallPickup=false', () => {
+  it("stays 'none' when waitForCallPickup=false", () => {
     withTestScheduler(({ scope, hot, behavior, expectObservable }) => {
       // Someone joins at 20ms (both LiveKit participant and MatrixRTC member)
       const validProps: CallNotificationLifecycleProps = {
@@ -214,7 +214,7 @@ describe('waitForCallPickup$', () => {
       };
       const lifecycle = createCallNotificationLifecycle$(propsDeactivated);
       expectObservable(lifecycle.callPickupState$).toBe('n', {
-        n: null,
+        n: 'none',
       });
       const lifecycleReference = createCallNotificationLifecycle$(validProps);
       expectObservable(lifecycleReference.callPickupState$).toBe('u--s', {

@@ -839,8 +839,8 @@ export function createCallViewModel$(
 
   const leaveSoundEffect$ = combineLatest([callPickupState$, userMedia$]).pipe(
     // Until the call is successful, do not play a leave sound.
-    // If callPickupState$ is null, then we always play the sound as it will not conflict with a decline sound.
-    skipWhile(([c]) => c !== null && c !== 'success'),
+    // Without a pickup to wait for the sound always plays; it cannot conflict with a decline sound.
+    skipWhile(([c]) => c !== 'none' && c !== 'success'),
     map(([, userMedia]) => userMedia),
     pairwise(),
     filter(

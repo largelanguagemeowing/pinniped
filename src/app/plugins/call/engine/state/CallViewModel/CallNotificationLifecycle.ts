@@ -46,7 +46,7 @@ import { type Epoch, mapEpoch, type ObservableScope } from '../ObservableScope';
 export const ALL_OTHERS_LEFT_GRACE_MS = 5 * 60_000;
 
 export type AutoLeaveReason = 'allOthersLeft' | 'timeout' | 'decline';
-export type CallPickupState = 'unknown' | 'ringing' | 'timeout' | 'decline' | 'success' | null;
+export type CallPickupState = 'unknown' | 'ringing' | 'timeout' | 'decline' | 'success' | 'none';
 
 export type CallNotificationWrapper = {
   event_id: string;
@@ -91,9 +91,9 @@ export interface Props {
  *  - "timeout": No-one picked up in the defined time this call should be ringing on others devices.
  *     The call failed. If desired this can be used as a trigger to exit the call.
  *  - "success": Someone else joined. The call is in a normal state. No audiovisual feedback.
- *  - null: EC is configured to never show any waiting for answer state.
+ *  - "none": the call does not wait for anyone to pick up, so there is no waiting state.
  *
- * `autoLeave$` An observable that emits (null) when the call should be automatically left.
+ * `autoLeave$` An observable that emits the reason when the call should be automatically left.
  *  - if options.autoLeaveWhenOthersLeft is set to true it emits when all others left.
  *  - if options.waitForCallPickup is set to true it emits if noone picked up the ring or if the ring got declined.
  *  - if options.autoLeaveWhenOthersLeft && options.waitForCallPickup is false it will never emit.
@@ -198,7 +198,7 @@ export function createCallNotificationLifecycle$({
           return ring ?? ('unknown' as const);
         })
       : NEVER,
-    null
+    'none'
   );
 
   const autoLeave$ = merge(
