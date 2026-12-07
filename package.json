@@ -1,6 +1,6 @@
 {
   "name": "pinniped",
-  "version": "4.19.13",
+  "version": "4.19.14",
   "description": "A Matrix client",
   "desktopName": "pinniped.desktop",
   "main": "index.js",
