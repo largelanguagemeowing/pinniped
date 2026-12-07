@@ -53,19 +53,19 @@ const mount = () => {
 describe('call fullscreen', () => {
   it('fullscreens the whole document, so popouts portaled to the body still show', async () => {
     const { store } = mount();
-    await act(async () => current[1]());
+    await act(async () => current.toggle());
     expect(requestFullscreen.mock.contexts).toEqual([document.documentElement]);
-    expect(current[0]).toBe(true);
+    expect(current.active).toBe(true);
     expect(store.get(callFullscreenAtom)).toBe(true);
 
-    await act(async () => current[1]());
+    await act(async () => current.toggle());
     expect(exitFullscreen).toHaveBeenCalledOnce();
     expect(store.get(callFullscreenAtom)).toBe(false);
   });
 
   it('follows fullscreen left another way (Escape)', async () => {
     const { store } = mount();
-    await act(async () => current[1]());
+    await act(async () => current.toggle());
     await act(async () => document.exitFullscreen());
     expect(store.get(callFullscreenAtom)).toBe(false);
   });
@@ -78,7 +78,7 @@ describe('call fullscreen', () => {
 
   it('leaves fullscreen when the call view goes away', async () => {
     const { store, renderer } = mount();
-    await act(async () => current[1]());
+    await act(async () => current.toggle());
     act(() => renderer.unmount());
     expect(exitFullscreen).toHaveBeenCalledOnce();
     expect(store.get(callFullscreenAtom)).toBe(false);
@@ -89,5 +89,38 @@ describe('call fullscreen', () => {
     act(() => enter(document.createElement('video')));
     act(() => renderer.unmount());
     expect(exitFullscreen).not.toHaveBeenCalled();
+  });
+
+  describe('windowed', () => {
+    it('hides the app chrome without fullscreening the window', () => {
+      const { store } = mount();
+      act(() => current.toggleWindowed());
+      expect(store.get(callFullscreenAtom)).toBe(true);
+      expect(requestFullscreen).not.toHaveBeenCalled();
+    });
+
+    it('stays when the window leaves fullscreen', async () => {
+      const { store } = mount();
+      act(() => current.toggleWindowed());
+      await act(async () => document.documentElement.requestFullscreen());
+      await act(async () => document.exitFullscreen());
+      expect(store.get(callFullscreenAtom)).toBe(true);
+      expect(current.windowed).toBe(true);
+    });
+
+    it('ends through the fullscreen toggle', async () => {
+      const { store } = mount();
+      act(() => current.toggleWindowed());
+      await act(async () => current.toggle());
+      expect(store.get(callFullscreenAtom)).toBe(false);
+      expect(requestFullscreen).not.toHaveBeenCalled();
+    });
+
+    it('ends when the call view goes away', () => {
+      const { store, renderer } = mount();
+      act(() => current.toggleWindowed());
+      act(() => renderer.unmount());
+      expect(store.get(callFullscreenAtom)).toBe(false);
+    });
   });
 });
