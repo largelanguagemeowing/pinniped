@@ -114,7 +114,8 @@ import {
   sendRoomMessage,
   sendRoomSticker,
 } from './msgContent';
-import { getMemberDisplayName, getMentionContent, trimReplyFromBody } from '../../utils/room';
+import { getMemberDisplayName, getMentionContent } from '../../utils/room';
+import { replyPreviewText } from '../../utils/replyPreview';
 import { animationInfo, detectImageAnimation } from '../../utils/animatedImage';
 import { CommandAutocomplete } from './CommandAutocomplete';
 import { Command, SHRUG, TABLEFLIP, UNFLIP, useCommands } from '../../hooks/useCommands';
@@ -744,7 +745,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                         }
                       >
                         <Text size="T300" truncate>
-                          {trimReplyFromBody(replyDraft.body)}
+                          {replyPreviewText(room, replyDraft.body, replyDraft.formattedBody)}
                         </Text>
                       </ReplyLayout>
                     </Box>

@@ -2,7 +2,8 @@ import { Box, Icon, Icons, Text, as, color, toRem } from 'folds';
 import { EventTimelineSet, Room } from 'matrix-js-sdk';
 import React, { MouseEventHandler, ReactNode, useCallback, useMemo } from 'react';
 import classNames from 'classnames';
-import { getMemberDisplayName, resolveMentionsInBody, trimReplyFromBody } from '../../utils/room';
+import { getMemberDisplayName } from '../../utils/room';
+import { replyPreviewText } from '../../utils/replyPreview';
 import { getMxIdLocalPart } from '../../utils/matrix';
 import { getPollQuestion } from '../../utils/poll';
 import { LinePlaceholder } from './placeholder';
@@ -111,7 +112,7 @@ export const Reply = as<'div', ReplyProps>(
 
     const badEncryption = replyEvent?.getContent().msgtype === 'm.bad.encrypted';
     const bodyJSX = body
-      ? scaleSystemEmoji(resolveMentionsInBody(room, trimReplyFromBody(body)))
+      ? scaleSystemEmoji(replyPreviewText(room, body, replyContent.formatted_body))
       : fallbackBody;
 
     return (
