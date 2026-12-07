@@ -1,4 +1,4 @@
-import type { CallStatsSample } from './Call';
+import type { CallStatsSample } from './diagnostics';
 import type { CallStatsConnection, CallStatsStream, StatValue } from './engine/livekit/callStats';
 
 export type StatPoint = { time: number; value: number };

@@ -10,7 +10,6 @@ import {
   combineLatest,
   filter,
   firstValueFrom,
-  interval,
   map,
   merge,
   type Observable,
@@ -25,13 +24,7 @@ import { type EventSoundKind } from '../../sound/bundles';
 import { type CallPreferences } from '../../state/callPreferences';
 import { roomEncryptionSystem } from './engine/e2ee/encryptionSystem';
 import { installBitrateHints } from './engine/livekit/bitrateHints';
-import { type CallStatsConnection, sampleConnection } from './engine/livekit/callStats';
-import { undecryptableParticipants$ } from './engine/livekit/decryptionHealth';
-import {
-  type EncryptionEvent,
-  encryptionEvents$,
-  retainEncryptionEvents,
-} from './engine/livekit/encryptionLog';
+import { type CallDiagnostics, createCallDiagnostics } from './diagnostics';
 import { ReactionsReader } from './engine/reactions/ReactionsReader';
 import {
   type AutoLeaveReason,
@@ -55,17 +48,6 @@ import { type ElementCallError } from './engine/utils/errors';
  */
 export type CallEnd =
   { reason: 'user' | AutoLeaveReason | 'disposed' } | { reason: 'error'; error: ElementCallError };
-
-/** One second of WebRTC counters across every SFU connection of the call. */
-export type CallStatsSample = { time: number; connections: CallStatsConnection[] };
-
-/** How much stats history a call keeps for the stats view. */
-export const STATS_WINDOW_MS = 5 * 60 * 1000;
-
-const STATS_INTERVAL_MS = 1000;
-
-/** The most encryption events kept; a key rotation or a failing stream can make many. */
-const ENCRYPTION_LOG_LIMIT = 500;
 
 /** What Pinniped's call buttons show. The microphone shows as off while deafened. */
 export type CallControlState = {
@@ -121,19 +103,16 @@ export class Call {
 
   private readonly silenceRingback: () => void;
 
-  /** WebRTC stats of the last {@link STATS_WINDOW_MS}, oldest first. */
-  public readonly stats$ = new BehaviorSubject<CallStatsSample[]>([]);
+  public readonly stats$: CallDiagnostics['stats$'];
 
-  /** Key arrivals and decryption failures of the last {@link STATS_WINDOW_MS}, oldest first. */
-  public readonly encryptionLog$ = new BehaviorSubject<EncryptionEvent[]>([]);
+  public readonly encryptionLog$: CallDiagnostics['encryptionLog$'];
 
   /** Resolves with how the call ended, once it has; the call is disposed by then. */
   public readonly left: Promise<CallEnd>;
 
   public readonly controlState$: Behavior<CallControlState>;
 
-  /** Remote participants, by LiveKit identity, whose media we cannot decrypt at the moment. */
-  public readonly undecryptable$: Behavior<ReadonlySet<string>>;
+  public readonly undecryptable$: CallDiagnostics['undecryptable$'];
 
   /** Microphone and sound toggles the user made (not ones the call made itself). */
   public readonly userToggles$ = new Subject<CallUserToggle>();
@@ -145,8 +124,6 @@ export class Call {
     width: window.innerWidth,
     height: window.innerHeight,
   });
-
-  private ended = false;
 
   public constructor(
     private readonly mx: MatrixClient,
@@ -195,16 +172,10 @@ export class Call {
     this.ringbackPlaying$ = ringback.playing$;
     this.silenceRingback = ringback.silence;
     this.playCallSounds();
-    this.sampleStats();
-    this.logEncryption();
-    this.undecryptable$ = this.scope.behavior(
-      undecryptableParticipants$(
-        this.vm.livekitRoomItems$.pipe(map((items) => items.map((item) => item.livekitRoom))),
-        this.stats$,
-        STATS_INTERVAL_MS
-      ),
-      new Set()
-    );
+    const diagnostics = createCallDiagnostics(this.scope, this.vm);
+    this.stats$ = diagnostics.stats$;
+    this.encryptionLog$ = diagnostics.encryptionLog$;
+    this.undecryptable$ = diagnostics.undecryptable$;
 
     this.controlState$ = this.scope.behavior(
       combineLatest(
@@ -305,7 +276,6 @@ export class Call {
 
   /** Stops the call without the leave sound, e.g. when the client logs out. Leaves the session. */
   public dispose(): void {
-    this.ended = true;
     this.scope.end();
   }
 
@@ -318,50 +288,5 @@ export class Call {
     this.vm.leaveSoundEffect$.pipe(this.scope.bind()).subscribe(play('callLeave'));
     this.vm.newHandRaised$.pipe(this.scope.bind()).subscribe(play('raiseHand'));
     this.vm.newScreenShare$.pipe(this.scope.bind()).subscribe(play('screenshareStarted'));
-  }
-
-  /** Keeps the call's key arrivals and decryption failures, naming the participants by Matrix user. */
-  private logEncryption(): void {
-    const rooms$ = this.vm.livekitRoomItems$.pipe(
-      map((items) => items.map((item) => item.livekitRoom))
-    );
-    encryptionEvents$(rooms$)
-      .pipe(this.scope.bind())
-      .subscribe((event) => {
-        const participant = this.vm.livekitRoomItems$.value
-          .map((item) => (event.identity === undefined ? undefined : item.userIds[event.identity]))
-          .find((userId) => userId !== undefined);
-        this.encryptionLog$.next(
-          retainEncryptionEvents(
-            [...this.encryptionLog$.value, { ...event, participant }],
-            event.time - STATS_WINDOW_MS,
-            ENCRYPTION_LOG_LIMIT
-          )
-        );
-      });
-  }
-
-  /** Samples every SFU connection once a second, naming remote streams by Matrix user. */
-  private sampleStats(): void {
-    interval(STATS_INTERVAL_MS)
-      .pipe(this.scope.bind())
-      .subscribe(() => {
-        // When the counters were asked for, not when they arrived.
-        const time = Date.now();
-        const items = this.vm.livekitRoomItems$.value;
-        const samples = this.vm.allConnections$.value.getConnections().map(async (c) => {
-          const url = c.transport.livekit_service_url;
-          const userIds = items.find((item) => item.url === url)?.userIds ?? {};
-          return sampleConnection(url, c.livekitRoom, userIds).catch(() => null);
-        });
-        void Promise.all(samples).then((sampled) => {
-          const connections = sampled.filter((c): c is CallStatsConnection => c !== null);
-          if (connections.length === 0 || this.ended) return;
-          this.stats$.next([
-            ...this.stats$.value.filter((s) => s.time > time - STATS_WINDOW_MS),
-            { time, connections },
-          ]);
-        });
-      });
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { CallStatsSample } from '../../src/app/plugins/call/Call';
+import type { CallStatsSample } from '../../src/app/plugins/call/diagnostics';
 import type {
   CallStatsConnection,
   CallStatsStream,

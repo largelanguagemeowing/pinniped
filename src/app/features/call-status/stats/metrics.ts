@@ -1,4 +1,4 @@
-import type { CallStatsSample } from '../../../plugins/call/Call';
+import type { CallStatsSample } from '../../../plugins/call/diagnostics';
 import type {
   CallStatsStream,
   QualityLimitationReason,

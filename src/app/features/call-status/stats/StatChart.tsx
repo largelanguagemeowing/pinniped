@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Box, color, Text, toRem } from 'folds';
-import { STATS_WINDOW_MS } from '../../../plugins/call/Call';
+import { STATS_WINDOW_MS } from '../../../plugins/call/diagnostics';
 import { formatAxis, StatPoint } from '../../../plugins/call/stats';
 
 const WIDTH = 400;

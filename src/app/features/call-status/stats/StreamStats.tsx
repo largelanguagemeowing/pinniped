@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, color, Text } from 'folds';
-import type { CallStatsSample } from '../../../plugins/call/Call';
+import type { CallStatsSample } from '../../../plugins/call/diagnostics';
 import type { CallStatsStream } from '../../../plugins/call/engine/livekit/callStats';
 import { INBOUND_CHARTS, inboundRows, OUTBOUND_CHARTS, outboundRows, seriesFor } from './metrics';
 import { StatChartTile } from './StatChart';

@@ -1,5 +1,5 @@
 import { cell } from './markdown';
-import type { CallStatsSample } from '../../../plugins/call/Call';
+import type { CallStatsSample } from '../../../plugins/call/diagnostics';
 import type { CallStatsConnection } from '../../../plugins/call/engine/livekit/callStats';
 import type { EncryptionEvent } from '../../../plugins/call/engine/livekit/encryptionLog';
 import type { CallPlayback } from '../../../state/call';
