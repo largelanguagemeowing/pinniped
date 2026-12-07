@@ -1,5 +1,7 @@
 import { useCallback, useEffect } from 'react';
 import { useAtom, useAtomValue } from 'jotai';
+import { settingsAtom } from '../../state/settings';
+import { useSetting } from '../../state/hooks/settings';
 import {
   callDocumentFullscreenAtom,
   callFullscreenAtom,
@@ -11,11 +13,11 @@ const isOurs = (): boolean => document.fullscreenElement === document.documentEl
 export type CallFullscreen = {
   /** The app layout leaves only the call view on screen, in either mode. */
   active: boolean;
-  /** The call view fills the app window while the window itself is not fullscreen. */
+  /** Whether Full Screen fills the app window instead of the whole screen; a setting, so it stays. */
   windowed: boolean;
-  /** Leaves fullscreen when active in either mode, enters the window's fullscreen otherwise. */
+  /** Leaves fullscreen when active in either mode, enters the chosen mode otherwise. */
   toggle: () => void;
-  /** Switches the windowed mode; it stays on after the window's fullscreen ends. */
+  /** Chooses the mode and applies it at once: windowed enters it, the whole screen leaves it. */
   toggleWindowed: () => void;
 };
 
@@ -24,12 +26,13 @@ export type CallFullscreen = {
  * only the app layout does, so the call view fills the app window. In both, the layout leaves only
  * the call view on screen (`callFullscreenAtom`). Not the call element itself: popouts, tooltips
  * and modals are portaled to the body and would not show. Unmounting (the call ended or its view
- * closed) leaves both modes.
+ * closed) leaves fullscreen, while the chosen mode stays for the next time.
  */
 export function useCallFullscreen(): CallFullscreen {
   const active = useAtomValue(callFullscreenAtom);
   const [documentFullscreen, setDocumentFullscreen] = useAtom(callDocumentFullscreenAtom);
-  const [windowed, setWindowed] = useAtom(callWindowedFullscreenAtom);
+  const [windowedFullscreen, setWindowedFullscreen] = useAtom(callWindowedFullscreenAtom);
+  const [windowed, setWindowed] = useSetting(settingsAtom, 'callWindowedFullscreen');
 
   useEffect(() => {
     setDocumentFullscreen(isOurs());
@@ -38,18 +41,23 @@ export function useCallFullscreen(): CallFullscreen {
     return () => {
       document.removeEventListener('fullscreenchange', onChange);
       setDocumentFullscreen(false);
-      setWindowed(false);
+      setWindowedFullscreen(false);
       if (isOurs()) document.exitFullscreen();
     };
-  }, [setDocumentFullscreen, setWindowed]);
+  }, [setDocumentFullscreen, setWindowedFullscreen]);
 
   const toggle = useCallback(() => {
     if (documentFullscreen) document.exitFullscreen();
-    else if (!windowed) document.documentElement.requestFullscreen();
-    setWindowed(false);
-  }, [documentFullscreen, windowed, setWindowed]);
+    else if (windowedFullscreen) setWindowedFullscreen(false);
+    else if (windowed) setWindowedFullscreen(true);
+    else document.documentElement.requestFullscreen();
+  }, [documentFullscreen, windowedFullscreen, windowed, setWindowedFullscreen]);
 
-  const toggleWindowed = useCallback(() => setWindowed((on) => !on), [setWindowed]);
+  const toggleWindowed = useCallback(() => {
+    setWindowed(!windowed);
+    setWindowedFullscreen(!windowed);
+    if (!windowed && documentFullscreen) document.exitFullscreen();
+  }, [windowed, documentFullscreen, setWindowed, setWindowedFullscreen]);
 
   return { active, windowed, toggle, toggleWindowed };
 }

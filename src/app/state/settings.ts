@@ -69,6 +69,8 @@ export interface Settings {
   callAudioOutput: string;
   // Desktop global shortcuts for call actions, by action id (see features/call-hotkeys). Empty: none.
   callHotkeys: Partial<Record<'mute' | 'deafen', string>>;
+  /** The call's Full Screen button fills the app window instead of the whole screen. */
+  callWindowedFullscreen: boolean;
 
   isPeopleDrawer: boolean;
   showPresenceInMemberList: boolean;
@@ -162,6 +164,7 @@ const defaultSettings: Settings = {
   callAudioInput: '',
   callAudioOutput: '',
   callHotkeys: {},
+  callWindowedFullscreen: false,
 
   isPeopleDrawer: true,
   showPresenceInMemberList: true,

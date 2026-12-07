@@ -37,8 +37,7 @@ function Controls() {
   return null;
 }
 
-const mount = () => {
-  const store = createStore();
+const mount = (store = createStore()) => {
   let renderer!: ReactTestRenderer;
   act(() => {
     renderer = create(
@@ -108,19 +107,49 @@ describe('call fullscreen', () => {
       expect(current.windowed).toBe(true);
     });
 
-    it('ends through the fullscreen toggle', async () => {
+    it('is the mode the fullscreen toggle enters until it is chosen off', async () => {
       const { store } = mount();
       act(() => current.toggleWindowed());
       await act(async () => current.toggle());
       expect(store.get(callFullscreenAtom)).toBe(false);
+
+      await act(async () => current.toggle());
+      expect(store.get(callFullscreenAtom)).toBe(true);
       expect(requestFullscreen).not.toHaveBeenCalled();
+
+      await act(async () => current.toggle());
+      act(() => current.toggleWindowed());
+      expect(store.get(callFullscreenAtom)).toBe(false);
+      await act(async () => current.toggle());
+      expect(requestFullscreen).toHaveBeenCalledOnce();
     });
 
-    it('ends when the call view goes away', () => {
-      const { store, renderer } = mount();
+    it('is left by choosing the whole screen again', () => {
+      const { store } = mount();
       act(() => current.toggleWindowed());
-      act(() => renderer.unmount());
+      act(() => current.toggleWindowed());
       expect(store.get(callFullscreenAtom)).toBe(false);
+      expect(current.windowed).toBe(false);
+    });
+
+    it('is chosen over a fullscreen window by leaving that fullscreen', async () => {
+      const { store } = mount();
+      await act(async () => current.toggle());
+      act(() => current.toggleWindowed());
+      expect(exitFullscreen).toHaveBeenCalledOnce();
+      expect(store.get(callFullscreenAtom)).toBe(true);
+    });
+
+    it('ends with the call view but stays chosen for the next one', async () => {
+      const first = mount();
+      act(() => current.toggleWindowed());
+      act(() => first.renderer.unmount());
+      expect(first.store.get(callFullscreenAtom)).toBe(false);
+
+      const { store } = mount(first.store);
+      await act(async () => current.toggle());
+      expect(store.get(callFullscreenAtom)).toBe(true);
+      expect(requestFullscreen).not.toHaveBeenCalled();
     });
   });
 });

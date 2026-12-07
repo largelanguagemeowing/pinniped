@@ -13,7 +13,7 @@ const wake = async (page: Page) => {
   await page.mouse.move(720, 420);
 };
 
-test('windowed full screen fills the app window without fullscreening the window', async ({
+test('windowed full screen fills the app window and stays chosen until it is chosen off', async ({
   page,
 }) => {
   let roomId: string | undefined;
@@ -22,22 +22,39 @@ test('windowed full screen fills the app window without fullscreening the window
     roomId = await createRoom(page, { name: `windowed e2e ${Date.now()}`, voice: true });
     await joinVoice(page);
     const viewport = page.viewportSize()!;
+    const fullscreenButton = page.getByRole('button', { name: 'Full screen', exact: true });
+    const windowedItem = page.getByRole('menuitemcheckbox', { name: 'Fullscreen windowed' });
+    const stageIs = (fullscreen: boolean) =>
+      page.locator(`${stage}[data-fullscreen="${fullscreen}"]`);
+    const windowIsFullscreen = () => page.evaluate(() => document.fullscreenElement !== null);
 
+    // choosing it fills the app window without fullscreening the window
     await wake(page);
-    await page.getByRole('button', { name: 'Full screen', exact: true }).click({ button: 'right' });
-    await page.getByRole('menuitemcheckbox', { name: 'Fullscreen windowed' }).click();
-
-    await expect(page.locator(`${stage}[data-fullscreen="true"]`)).toBeVisible();
-    expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
+    await fullscreenButton.click({ button: 'right' });
+    await windowedItem.click();
+    await expect(stageIs(true)).toBeVisible();
+    expect(await windowIsFullscreen()).toBe(false);
     const box = (await page.locator(stage).boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(viewport.width - 1);
 
-    // the same button leaves it
+    // the button leaves it, and enters it again: the choice stays
     await wake(page);
-    await page.getByRole('button', { name: 'Full screen', exact: true }).click();
-    await expect(page.locator(`${stage}[data-fullscreen="false"]`)).toBeVisible();
-    const left = (await page.locator(stage).boundingBox())!;
-    expect(left.width).toBeLessThan(viewport.width);
+    await fullscreenButton.click();
+    await expect(stageIs(false)).toBeVisible();
+    await wake(page);
+    await fullscreenButton.click();
+    await expect(stageIs(true)).toBeVisible();
+    expect(await windowIsFullscreen()).toBe(false);
+
+    // choosing it off leaves it, and the button fullscreens the window again
+    await wake(page);
+    await fullscreenButton.click({ button: 'right' });
+    await windowedItem.click();
+    await expect(stageIs(false)).toBeVisible();
+    await wake(page);
+    await fullscreenButton.click();
+    await expect(stageIs(true)).toBeVisible();
+    expect(await windowIsFullscreen()).toBe(true);
   } finally {
     await disconnectQuietly(page);
     await tearDownRoom(roomId, page, []);
