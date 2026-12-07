@@ -49,9 +49,12 @@ import { MuteStates } from './engine/state/MuteStates';
 import { ObservableScope } from './engine/state/ObservableScope';
 import { type ElementCallError } from './engine/utils/errors';
 
-/** How a call ended: left by us or by itself, or stopped by an error it could not recover from. */
+/**
+ * How a call ended: left by us or by itself, stopped by an error it could not recover from, or
+ * disposed from outside (replaced by another call, or the client logging out).
+ */
 export type CallEnd =
-  { reason: 'user' | AutoLeaveReason } | { reason: 'error'; error: ElementCallError };
+  { reason: 'user' | AutoLeaveReason | 'disposed' } | { reason: 'error'; error: ElementCallError };
 
 /** One second of WebRTC counters across every SFU connection of the call. */
 export type CallStatsSample = { time: number; connections: CallStatsConnection[] };
@@ -227,15 +230,13 @@ export class Call {
       map((error) => ({ reason: 'error', error }))
     );
     this.left = firstValueFrom(
-      merge(this.vm.leave$.pipe(map((reason): CallEnd => ({ reason }))), fatalError$)
+      merge(this.vm.leave$.pipe(map((reason): CallEnd => ({ reason }))), fatalError$),
+      { defaultValue: { reason: 'disposed' } }
     );
-    this.left.then(
-      (end) => {
-        if (end.reason !== 'error') playCallEndSound(end.reason);
-        this.dispose();
-      },
-      () => undefined
-    );
+    void this.left.then((end) => {
+      if (end.reason !== 'error') playCallEndSound(end.reason);
+      this.dispose();
+    });
 
     this.vm.join();
   }

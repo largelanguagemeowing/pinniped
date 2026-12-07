@@ -23,14 +23,11 @@ export const callAtom = atom<Call | undefined, [Call | undefined], void>(
     set(baseCallAtom, call);
     if (call) set(callFailureAtom, undefined);
 
-    call?.left.then(
-      (end) => {
-        if (get(baseCallAtom) !== call) return;
-        set(baseCallAtom, undefined);
-        if (end.reason === 'error') set(callFailureAtom, { roomId: call.roomId, error: end.error });
-      },
-      () => undefined
-    );
+    void call?.left.then((end) => {
+      if (get(baseCallAtom) !== call) return;
+      set(baseCallAtom, undefined);
+      if (end.reason === 'error') set(callFailureAtom, { roomId: call.roomId, error: end.error });
+    });
   }
 );
 
