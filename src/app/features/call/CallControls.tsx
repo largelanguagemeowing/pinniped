@@ -19,7 +19,7 @@ import {
 import { useAtomValue, useSetAtom } from 'jotai';
 import FocusTrap from 'focus-trap-react';
 import { callIdleAtom } from '../../state/call';
-import { useCallFullscreen } from './useCallFullscreen';
+import { FullscreenButton } from './FullscreenButton';
 import { settingsModalAtom } from '../../state/settingsModal';
 import { SettingsPages } from '../settings';
 import * as css from './styles.css';
@@ -47,7 +47,6 @@ export function CallControls({ call }: CallControlsProps) {
   const idle = useAtomValue(callIdleAtom);
   const [invitePrompt, setInvitePrompt] = useState(false);
   const [pickingShare, setPickingShare] = useState(false);
-  const [fullscreen, toggleFullscreen] = useCallFullscreen();
   const { microphone, video, sound, screenshare, spotlight } = useBehavior(call.controlState$);
   // Screen share and soundboard need the media connection.
   const connected = useBehavior(call.vm.connected$);
@@ -232,35 +231,7 @@ export function CallControls({ call }: CallControlsProps) {
           )}
         </Button>
         <Box className={css.EdgeControlRight} alignItems="Center">
-          <TooltipProvider
-            position="Top"
-            align="End"
-            delay={500}
-            tooltip={
-              <Tooltip>
-                <Text size="T200">{fullscreen ? 'Exit Full Screen' : 'Full Screen'}</Text>
-              </Tooltip>
-            }
-          >
-            {(anchorRef) => (
-              <IconButton
-                ref={anchorRef}
-                variant="Surface"
-                fill="None"
-                radii="400"
-                size="400"
-                onClick={toggleFullscreen}
-                aria-label="Full screen"
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden>
-                  <path
-                    fill="currentColor"
-                    d="M4 6c0-1.1.9-2 2-2h3a1 1 0 0 0 0-2H6a4 4 0 0 0-4 4v3a1 1 0 0 0 2 0V6ZM4 18c0 1.1.9 2 2 2h3a1 1 0 1 1 0 2H6a4 4 0 0 1-4-4v-3a1 1 0 1 1 2 0v3ZM18 4a2 2 0 0 1 2 2v3a1 1 0 1 0 2 0V6a4 4 0 0 0-4-4h-3a1 1 0 1 0 0 2h3ZM20 18a2 2 0 0 1-2 2h-3a1 1 0 1 0 0 2h3a4 4 0 0 0 4-4v-3a1 1 0 1 0-2 0v3Z"
-                  />
-                </svg>
-              </IconButton>
-            )}
-          </TooltipProvider>
+          <FullscreenButton />
         </Box>
       </div>
     </Box>

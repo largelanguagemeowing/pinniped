@@ -42,6 +42,9 @@ export const callIdleAtom = atom<boolean>(false);
 /** True while the call view is fullscreened, so the app chrome (sidebars, top bar) can hide. */
 export const callFullscreenAtom = atom<boolean>(false);
 
+/** True while the call view fills the app window without the window itself going fullscreen. */
+export const callWindowedFullscreenAtom = atom<boolean>(false);
+
 /** How the running call plays its audio, for the call report. */
 export type CallPlayback = {
   state: AudioContextState;
