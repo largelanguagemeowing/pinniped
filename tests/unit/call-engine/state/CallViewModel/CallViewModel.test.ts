@@ -660,7 +660,7 @@ describe.each([[MatrixRTCMode.Legacy], [MatrixRTCMode.Compatibility], [MatrixRTC
             rtcMembers$: rtcMemberJoinLeave$(behavior),
           },
           (vm) => {
-            expectObservable(vm.autoLeave$).toBe('------ 30s a', {
+            expectObservable(vm.autoLeave$).toBe('------ 5m a', {
               a: 'allOthersLeft',
             });
           },
@@ -726,7 +726,7 @@ describe.each([[MatrixRTCMode.Legacy], [MatrixRTCMode.Compatibility], [MatrixRTC
             }),
           },
           (vm) => {
-            expectObservable(vm.autoLeave$).toBe('------ 30s a', {
+            expectObservable(vm.autoLeave$).toBe('------ 5m a', {
               a: 'allOthersLeft',
             });
           },

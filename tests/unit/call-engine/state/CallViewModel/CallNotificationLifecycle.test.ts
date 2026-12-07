@@ -17,6 +17,7 @@ import {
 import { withTestScheduler } from '../../utils/test';
 import { aliceRtcMember, local, localRtcMember } from '../../utils/test-fixtures';
 import {
+  ALL_OTHERS_LEFT_GRACE_MS,
   type CallNotificationWrapper,
   createCallNotificationLifecycle$,
   type Props as CallNotificationLifecycleProps,
@@ -90,6 +91,40 @@ describe('waitForCallPickup$', () => {
         a: 'unknown',
         b: 'ringing',
         c: 'success',
+      });
+    });
+  });
+  it('stays success when the other side leaves after the ring window ended', () => {
+    withTestScheduler(({ scope, hot, behavior, expectObservable }) => {
+      // Alice joins at 20ms and leaves at 80ms; the ring window (10ms + 30ms) ended at 40ms.
+      const props: CallNotificationLifecycleProps = {
+        scope,
+        memberships$: scope.behavior(
+          behavior('a 19ms b 59ms c', {
+            a: [localRtcMember],
+            b: [localRtcMember, aliceRtcMember],
+            c: [localRtcMember],
+          }).pipe(trackEpoch())
+        ),
+        sentCallNotification$: hot('10ms a', {
+          a: mockRingEvent('$notif3', 30),
+        }),
+        receivedDecline$: hot(''),
+        options: {
+          waitForCallPickup: true,
+          autoLeaveWhenOthersLeft: true,
+        },
+        localUser: localRtcMember,
+      };
+      const lifecycle = createCallNotificationLifecycle$(props);
+      expectObservable(lifecycle.callPickupState$).toBe('a 9ms b 9ms c', {
+        a: 'unknown',
+        b: 'ringing',
+        c: 'success',
+      });
+      // only the grace period ends the call, not the end of the ring window
+      expectObservable(lifecycle.autoLeave$).toBe(`80ms ${ALL_OTHERS_LEFT_GRACE_MS}ms a`, {
+        a: 'allOthersLeft',
       });
     });
   });

@@ -26,6 +26,7 @@ import {
   type Observable,
   of,
   pairwise,
+  scan,
   startWith,
   switchMap,
   takeUntil,
@@ -42,7 +43,7 @@ import { type Behavior } from '../Behavior';
 import { type Epoch, mapEpoch, type ObservableScope } from '../ObservableScope';
 
 /** How long everyone else must stay gone before an auto-leave call ends. */
-export const ALL_OTHERS_LEFT_GRACE_MS = 30_000;
+export const ALL_OTHERS_LEFT_GRACE_MS = 5 * 60_000;
 
 export type AutoLeaveReason = 'allOthersLeft' | 'timeout' | 'decline';
 export type CallPickupState = 'unknown' | 'ringing' | 'timeout' | 'decline' | 'success' | null;
@@ -109,25 +110,25 @@ export function createCallNotificationLifecycle$({
   callPickupState$: Behavior<CallPickupState>;
   autoLeave$: Observable<AutoLeaveReason>;
 } {
-  // Someone else's membership vanishing is not proof they left: an app that is
-  // closed without hanging up keeps its membership until the server fires its
-  // delayed leave event, and is usually reopened soon after. Only give up on the
-  // call once everyone else has stayed gone for a grace period.
-  const allOthersLeft$ = memberships$.pipe(
-    map(({ value }) => value.some((m) => m.userId !== localUser.userId)),
-    distinctUntilChanged(),
-    pairwise(),
-    // switchMap drops a pending timer as soon as someone else shows up again.
-    switchMap(([prev, current]) => (prev && !current ? timer(ALL_OTHERS_LEFT_GRACE_MS) : EMPTY)),
-    map(() => {})
-  );
-
   /**
    * Whether some Matrix user other than ourself is joined to the call.
    */
   const someoneElseJoined$ = memberships$.pipe(
     mapEpoch((ms) => ms.some((m) => m.userId !== localUser.userId))
   ) as Behavior<Epoch<boolean>>;
+
+  // Someone else's membership vanishing is not proof they left: an app that is
+  // closed without hanging up keeps its membership until the server fires its
+  // delayed leave event, and is usually reopened soon after. Only give up on the
+  // call once everyone else has stayed gone for a grace period.
+  const allOthersLeft$ = someoneElseJoined$.pipe(
+    map(({ value }) => value),
+    distinctUntilChanged(),
+    pairwise(),
+    // switchMap drops a pending timer as soon as someone else shows up again.
+    switchMap(([prev, current]) => (prev && !current ? timer(ALL_OTHERS_LEFT_GRACE_MS) : EMPTY)),
+    map(() => {})
+  );
 
   /**
    * The state of the current ringing attempt, if the RTC session is indeed
@@ -173,10 +174,22 @@ export function createCallNotificationLifecycle$({
     null
   );
 
+  /**
+   * Whether someone else has joined at any point. Ringing is over once they have: if they leave
+   * again, the call is not ringing and has not timed out, and `allOthersLeft$` decides its end.
+   */
+  const someoneElseHasJoined$ = scope.behavior(
+    someoneElseJoined$.pipe(
+      map(({ value }) => value),
+      scan((joined, now) => joined || now, false)
+    ),
+    false
+  );
+
   const callPickupState$ = scope.behavior(
     options.waitForCallPickup === true
-      ? combineLatest([someoneElseJoined$, remoteRingState$], (someoneElseJoined, ring) => {
-          if (someoneElseJoined.value === true) {
+      ? combineLatest([someoneElseHasJoined$, remoteRingState$], (someoneElseHasJoined, ring) => {
+          if (someoneElseHasJoined) {
             return 'success' as const;
           }
           // Show the ringing state of the most recent ringing attempt.
