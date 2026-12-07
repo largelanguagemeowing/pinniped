@@ -5,24 +5,16 @@
 import { EventTimelineSet, MatrixEvent, Room } from 'matrix-js-sdk';
 import { MessageEvent } from '../../types/matrix/room';
 import { getMxIdLocalPart } from './matrix';
-import { getEditedEvent, getMemberDisplayName, trimReplyFromBody } from './room';
+import {
+  getEditedEvent,
+  getMemberDisplayName,
+  resolveMentionsInBody,
+  trimReplyFromBody,
+} from './room';
 import { timeHourMinute } from './time';
 
 export const formatCopyTimestamp = (ts: number, hour24Clock: boolean): string =>
   timeHourMinute(ts, hour24Clock);
-
-// Matches a matrix user ID inside plain text, e.g. "@alice:example.org" or "@bob:[::1]:8448".
-// Trailing sentence punctuation after the server name is not part of the ID.
-const USER_ID_IN_TEXT = /@[^\s:@]+:[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*(?::\d+)?/g;
-
-// Mentions are sent with the raw mxid as body text, so render them the way
-// the timeline shows them: "@Display Name".
-const resolveMentionsInBody = (room: Room, body: string): string =>
-  body.replace(USER_ID_IN_TEXT, (userId) => {
-    // Only people in the room are mentions; other mxid-shaped text stays as written.
-    const name = getMemberDisplayName(room, userId);
-    return name ? `@${name}` : userId;
-  });
 
 const indentBody = (body: string, indent: string): string =>
   body
