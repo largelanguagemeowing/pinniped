@@ -31,6 +31,8 @@ import {
 import { FALLBACK_MIMETYPE, getBlobSafeMimeType } from '../../utils/mimeTypes';
 import { fitWithin, parseGeoUri, scaleYDimension } from '../../utils/common';
 import { Attachment, AttachmentBox, AttachmentContent, AttachmentHeader } from './attachment';
+import { AttachmentBoxMinHeight } from './attachment/Attachment.css';
+import { imageBoxSize } from './imageBox';
 import { FileHeader, FileDownloadButton } from './FileHeader';
 
 export function MBadEncrypted() {
@@ -199,22 +201,16 @@ export function MImage({ content, renderImageContent, outlined, fill }: MImagePr
   }
 
   const isGif = imgInfo?.mimetype === 'image/gif';
-  // Scale every image to fit within a max box while preserving aspect ratio.
-  // Setting both width and height on the container (matching the image ratio)
-  // means object-fit never has to crop. GIFs get a shorter max height so they
-  // don't dominate the timeline.
-  const MAX_W = 400;
-  const MAX_H = isGif ? 350 : 600;
-  const [width, height] = fitWithin(imgInfo?.w, imgInfo?.h, MAX_W, MAX_H);
+  const { width, height } = imageBoxSize(imgInfo, isGif);
 
   const attachmentStyle = fill ? { width: '100%', height: '100%' } : { width: toRem(width) };
   const boxStyle = fill
     ? { width: '100%', height: '100%' }
-    : { width: toRem(width), height: toRem(height < 48 ? 48 : height) };
+    : { width: toRem(width), height: toRem(height) };
 
   return (
     <Attachment outlined={outlined} style={attachmentStyle}>
-      <AttachmentBox style={boxStyle}>
+      <AttachmentBox className={fill ? undefined : AttachmentBoxMinHeight} style={boxStyle}>
         {renderImageContent({
           body: content.body || 'Image',
           info: imgInfo,

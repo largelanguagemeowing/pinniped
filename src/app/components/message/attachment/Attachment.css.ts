@@ -36,6 +36,17 @@ export const AttachmentBox = style([
   },
 ]);
 
+/**
+ * Room for the spinner, buttons and badges of an image that is not on screen yet; the box of
+ * a loaded image is as tall as the image, however thin.
+ */
+export const AttachmentBoxMinHeight = style({
+  minHeight: toRem(48),
+  selectors: {
+    '&:has([data-image-loaded="true"])': { minHeight: 0 },
+  },
+});
+
 export const AttachmentContent = style({
   padding: config.space.S300,
   paddingTop: 0,

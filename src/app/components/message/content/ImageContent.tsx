@@ -177,7 +177,13 @@ export const ImageContent = as<'div', ImageContentProps>(
     }, [autoPlayProp, loadSrc]);
 
     return (
-      <Box className={classNames(css.RelativeBase, className)} {...hoverProps} {...props} ref={ref}>
+      <Box
+        className={classNames(css.RelativeBase, className)}
+        data-image-loaded={load}
+        {...hoverProps}
+        {...props}
+        ref={ref}
+      >
         {src && (
           <Overlay open={viewer} backdrop={<OverlayBackdrop />}>
             <OverlayCenter>
