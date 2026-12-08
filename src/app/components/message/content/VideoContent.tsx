@@ -1,4 +1,4 @@
-import React, { ReactNode, useEffect, useState } from 'react';
+import React, { ReactNode, SyntheticEvent, useEffect, useState } from 'react';
 import {
   Badge,
   Box,
@@ -14,6 +14,7 @@ import {
 } from 'folds';
 import classNames from 'classnames';
 import { BlurhashCanvas } from 'react-blurhash';
+import FileSaver from 'file-saver';
 import { EncryptedAttachmentInfo } from 'browser-encrypt-attachment';
 import {
   IThumbnailContent,
@@ -33,11 +34,13 @@ import { validBlurHash } from '../../../utils/blurHash';
 type RenderVideoProps = {
   title: string;
   src: string;
-  onLoadedMetadata: () => void;
-  onError: () => void;
+  onLoadedMetadata: (event: SyntheticEvent<HTMLVideoElement>) => void;
+  onError: (event: SyntheticEvent<HTMLVideoElement>) => void;
 };
 type VideoContentProps = {
   body: string;
+  /** Name the file is saved under when this browser can't play it. */
+  filename: string;
   mimeType: string;
   url: string;
   info: IVideoInfo & IThumbnailContent;
@@ -53,6 +56,7 @@ export const VideoContent = as<'div', VideoContentProps>(
     {
       className,
       body,
+      filename,
       mimeType,
       url,
       info,
@@ -70,16 +74,26 @@ export const VideoContent = as<'div', VideoContentProps>(
 
     const [load, setLoad] = useState(false);
     const [error, setError] = useState(false);
+    const [unplayable, setUnplayable] = useState(false);
     const [blurred, setBlurred] = useState(markedAsSpoiler ?? false);
 
     const media = useMediaLoader({ mxc: url, mimeType, encInfo }, 'abandon');
     const [srcState, loadSrc] = useAsyncLoad(media.load);
     const src = useObjectURL(srcState.status === AsyncStatus.Success ? srcState.data : undefined);
 
-    const handleLoad = () => {
-      setLoad(true);
+    // An event names only the container (video/mp4), not the codecs, so whether this browser can
+    // play a video shows only once it tries: a picture it can't decode (H.265 without a decoder
+    // for it) loads as sound alone, with no size, or fails as an unsupported source.
+    const handleLoad = (event: SyntheticEvent<HTMLVideoElement>) => {
+      if (event.currentTarget.videoWidth === 0) setUnplayable(true);
+      else setLoad(true);
     };
-    const handleError = () => {
+    const handleError = (event: SyntheticEvent<HTMLVideoElement>) => {
+      const { error: mediaError } = event.currentTarget;
+      if (mediaError && mediaError.code === mediaError.MEDIA_ERR_SRC_NOT_SUPPORTED) {
+        setUnplayable(true);
+        return;
+      }
       // the element could not play this blob; a retry must not get it back from the cache
       if (srcState.status === AsyncStatus.Success) discardMedia(srcState.data);
       setLoad(false);
@@ -129,7 +143,7 @@ export const VideoContent = as<'div', VideoContentProps>(
             </Button>
           </Box>
         )}
-        {src && (
+        {src && !unplayable && (
           <Box className={classNames(css.AbsoluteContainer, blurred && css.Blur)}>
             {renderVideo({
               title: body,
@@ -171,6 +185,7 @@ export const VideoContent = as<'div', VideoContentProps>(
         )}
         {(srcState.status === AsyncStatus.Loading || srcState.status === AsyncStatus.Success) &&
           !load &&
+          !unplayable &&
           !blurred && (
             <Box
               className={css.AbsoluteContainer}
@@ -182,6 +197,30 @@ export const VideoContent = as<'div', VideoContentProps>(
               <MediaLoadProgress url={media.httpUrl} />
             </Box>
           )}
+        {unplayable && !blurred && srcState.status === AsyncStatus.Success && (
+          <Box
+            className={css.AbsoluteContainer}
+            direction="Column"
+            alignItems="Center"
+            justifyContent="Center"
+            gap="200"
+            role="alert"
+          >
+            <Badge variant="Secondary" fill="Solid">
+              <Text size="L400">Can&apos;t play this format here</Text>
+            </Badge>
+            <Button
+              variant="Secondary"
+              fill="Solid"
+              radii="300"
+              size="300"
+              onClick={() => FileSaver.saveAs(srcState.data, filename)}
+              before={<Icon size="Inherit" src={Icons.Download} />}
+            >
+              <Text size="B300">Download</Text>
+            </Button>
+          </Box>
+        )}
         {(error || srcState.status === AsyncStatus.Error) && (
           <Box className={css.AbsoluteContainer} alignItems="Center" justifyContent="Center">
             <AttachmentLoadError
@@ -198,10 +237,12 @@ export const VideoContent = as<'div', VideoContentProps>(
             alignContent="Center"
             gap="200"
           >
-            <Badge variant="Secondary" fill="Soft">
-              <Text size="L400">{millisecondsToMinutesAndSeconds(info.duration ?? 0)}</Text>
-            </Badge>
-            <Badge variant="Secondary" fill="Soft">
+            {typeof info.duration === 'number' && (
+              <Badge variant="Secondary" fill="Soft">
+                <Text size="L400">{millisecondsToMinutesAndSeconds(info.duration)}</Text>
+              </Badge>
+            )}
+            <Badge variant="Secondary" fill="Soft" style={{ marginLeft: 'auto' }}>
               <Text size="L400">{bytesToSize(info.size)}</Text>
             </Badge>
           </Box>

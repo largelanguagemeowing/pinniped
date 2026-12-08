@@ -74,6 +74,11 @@ vi.mock('../../src/app/utils/matrix', async (importOriginal) => {
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+// jsdom has no MediaError; an element's error carries its codes like this one
+const MEDIA_ERR_DECODE = 3;
+const MEDIA_ERR_SRC_NOT_SUPPORTED = 4;
+const mediaError = (code: number) => ({ code, MEDIA_ERR_DECODE, MEDIA_ERR_SRC_NOT_SUPPORTED });
+
 const encInfo = {} as EncryptedAttachmentInfo;
 const mxc = 'mxc://example.org/file';
 
@@ -171,10 +176,15 @@ describe('blob URLs of loaded media', () => {
       () => (
         <VideoContent
           body="clip"
+          filename="clip.mp4"
           mimeType="video/mp4"
           url={mxc}
           info={{}}
-          renderVideo={({ src }) => <video src={src} />}
+          renderVideo={({ src }) => (
+            <video src={src}>
+              <track kind="captions" />
+            </video>
+          )}
         />
       ),
       true,
@@ -347,6 +357,7 @@ describe('media shown again', () => {
     await mount(
       <VideoContent
         body="clip"
+        filename="clip.mp4"
         mimeType="video/mp4"
         url={mxc}
         info={{}}
@@ -361,7 +372,10 @@ describe('media shown again', () => {
     const video = () => renderer.root.findByType('video');
     const first = video().props.src;
 
-    await act(async () => video().props.onError());
+    // a decoding failure, unlike an unsupported format, may pass with a fresh copy
+    await act(async () =>
+      video().props.onError({ currentTarget: { error: mediaError(MEDIA_ERR_DECODE) } })
+    );
     const retry = renderer.root.findAll(
       (node) => typeof node.type === 'string' && typeof node.props.onClick === 'function'
     );
@@ -371,6 +385,57 @@ describe('media shown again', () => {
     expect(video().props.src).not.toBe(first);
     expect([...live]).toEqual([video().props.src]);
     expect(downloads.count).toBe(2);
+    await unmount();
+    expectNoneLeft();
+  });
+});
+
+describe('a video this browser cannot play', () => {
+  const mountVideo = () =>
+    mount(
+      <VideoContent
+        body="clip"
+        filename="clip.mp4"
+        mimeType="video/mp4"
+        url={mxc}
+        info={{}}
+        renderVideo={({ src, onLoadedMetadata, onError }) => (
+          <video src={src} onLoadedMetadata={onLoadedMetadata} onError={onError}>
+            <track kind="captions" />
+          </video>
+        )}
+      />
+    );
+  const download = () =>
+    renderer.root.find(
+      (node) =>
+        node.type === 'button' &&
+        node.findAll((child) => child.children.includes('Download')).length > 0
+    );
+
+  it.each([
+    [
+      'its picture loads as sound alone',
+      'onLoadedMetadata',
+      { currentTarget: { videoWidth: 0, videoHeight: 0 } },
+    ],
+    [
+      'it fails as an unsupported format',
+      'onError',
+      { currentTarget: { error: mediaError(MEDIA_ERR_SRC_NOT_SUPPORTED) } },
+    ],
+  ])('when %s, it stops and saves the copy it has', async (_case, handler, event) => {
+    vi.mocked(FileSaver.saveAs).mockClear();
+    await mountVideo();
+    await untilShown();
+    const [video] = renderer.root.findAllByType('video');
+
+    await act(async () => video.props[handler](event));
+
+    expect(renderer.root.findAllByType('video')).toHaveLength(0);
+    await act(async () => download().props.onClick());
+    expect(FileSaver.saveAs).toHaveBeenCalledWith(expect.any(Blob), 'clip.mp4');
+    expect(downloads.count).toBe(1);
     await unmount();
     expectNoneLeft();
   });
@@ -401,6 +466,7 @@ describe('media that is downloading', () => {
       () => (
         <VideoContent
           body="clip"
+          filename="clip.mp4"
           mimeType="video/mp4"
           url={mxc}
           info={{}}

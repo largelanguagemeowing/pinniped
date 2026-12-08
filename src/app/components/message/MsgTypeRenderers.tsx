@@ -228,6 +228,7 @@ export function MImage({ content, renderImageContent, outlined, fill }: MImagePr
 
 type RenderVideoContentProps = {
   body: string;
+  filename: string;
   info: IVideoInfo & IThumbnailContent;
   mimeType: string;
   url: string;
@@ -261,6 +262,7 @@ export function MVideo({ content, renderAsFile, renderVideoContent, outlined, fi
 
   const videoContent = renderVideoContent({
     body: content.body || 'Video',
+    filename,
     info: videoInfo,
     mimeType: safeMimeType,
     url: mxcUrl,
