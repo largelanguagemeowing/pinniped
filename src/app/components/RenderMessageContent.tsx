@@ -1,4 +1,4 @@
-import React, { ReactNode } from 'react';
+import React, { CSSProperties, ReactNode } from 'react';
 import { MsgType } from 'matrix-js-sdk';
 import { HTMLReactParserOptions } from 'html-react-parser';
 import { Opts } from 'linkifyjs';
@@ -45,6 +45,9 @@ import { useSetting } from '../state/hooks/settings';
 import { DirectGifContent } from './message/content/DirectGifContent';
 import { trimReplyFromBody, trimReplyFromFormattedBody } from '../utils/room';
 
+/** Media in an attachment grid cell, cropped to the cell. */
+const FILL_COVER: CSSProperties = { width: '100%', height: '100%', objectFit: 'cover' };
+
 type RenderMessageContentProps = {
   displayName: string;
   msgType: string;
@@ -57,7 +60,7 @@ type RenderMessageContentProps = {
   htmlReactParserOptions: HTMLReactParserOptions;
   linkifyOpts: Opts;
   outlineAttachment?: boolean;
-  /** Images fill their parent box instead of sizing to the image (attachment grid). */
+  /** Images and videos fill their parent box instead of sizing to the media (attachment grid). */
   fill?: boolean;
 };
 export function RenderMessageContent({
@@ -300,11 +303,7 @@ export function RenderMessageContent({
             style={fill ? { width: '100%', height: '100%' } : undefined}
             autoPlay={mediaAutoLoad}
             renderImage={(p) => (
-              <Image
-                {...p}
-                loading="lazy"
-                style={fill ? { width: '100%', height: '100%', objectFit: 'cover' } : undefined}
-              />
+              <Image {...p} loading="lazy" style={fill ? FILL_COVER : undefined} />
             )}
             renderViewer={(p) => <ImageViewer {...p} />}
           />
@@ -332,16 +331,30 @@ export function RenderMessageContent({
                     <ThumbnailContent
                       info={info}
                       renderImage={(src) => (
-                        <Image alt={body} title={body} src={src} loading="lazy" />
+                        <Image
+                          alt={body}
+                          title={body}
+                          src={src}
+                          loading="lazy"
+                          style={fill ? FILL_COVER : undefined}
+                        />
                       )}
                     />
                   )
                 : undefined
             }
-            renderVideo={(p) => <VideoPlayer {...p} playback={gifLike ? 'gif' : 'video'} />}
+            renderVideo={(p) => (
+              <VideoPlayer
+                {...p}
+                playback={gifLike ? 'gif' : 'video'}
+                // a playing video keeps its whole frame in view; a GIF fills the cell like an image
+                style={fill && gifLike ? FILL_COVER : undefined}
+              />
+            )}
           />
         )}
         outlined={outlineAttachment}
+        fill={fill}
       />
     );
   }

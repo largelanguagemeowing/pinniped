@@ -186,6 +186,9 @@ type RenderImageContentProps = {
   markedAsSpoiler?: boolean;
   spoilerReason?: string;
 };
+/** Size of a media attachment in an attachment grid cell. */
+const FILL_PARENT: CSSProperties = { width: '100%', height: '100%' };
+
 type MImageProps = {
   content: IImageContent;
   renderImageContent: (props: RenderImageContentProps) => ReactNode;
@@ -203,10 +206,8 @@ export function MImage({ content, renderImageContent, outlined, fill }: MImagePr
   const isGif = imgInfo?.mimetype === 'image/gif';
   const { width, height } = imageBoxSize(imgInfo, isGif);
 
-  const attachmentStyle = fill ? { width: '100%', height: '100%' } : { width: toRem(width) };
-  const boxStyle = fill
-    ? { width: '100%', height: '100%' }
-    : { width: toRem(width), height: toRem(height) };
+  const attachmentStyle = fill ? FILL_PARENT : { width: toRem(width) };
+  const boxStyle = fill ? FILL_PARENT : { width: toRem(width), height: toRem(height) };
 
   return (
     <Attachment outlined={outlined} style={attachmentStyle}>
@@ -240,8 +241,10 @@ type MVideoProps = {
   renderAsFile: () => ReactNode;
   renderVideoContent: (props: RenderVideoContentProps) => ReactNode;
   outlined?: boolean;
+  /** Fill the parent box without the file header (attachment grid cells). */
+  fill?: boolean;
 };
-export function MVideo({ content, renderAsFile, renderVideoContent, outlined }: MVideoProps) {
+export function MVideo({ content, renderAsFile, renderVideoContent, outlined, fill }: MVideoProps) {
   const videoInfo = content?.info;
   const mxcUrl = content.file?.url ?? content.url;
   const safeMimeType = getBlobSafeMimeType(videoInfo?.mimetype ?? '');
@@ -266,6 +269,14 @@ export function MVideo({ content, renderAsFile, renderVideoContent, outlined }: 
     spoilerReason: content[MATRIX_SPOILER_REASON_PROPERTY_NAME],
     gifLike,
   });
+
+  if (fill) {
+    return (
+      <Attachment outlined={outlined} style={FILL_PARENT}>
+        <AttachmentBox style={FILL_PARENT}>{videoContent}</AttachmentBox>
+      </Attachment>
+    );
+  }
 
   if (gifLike) {
     const [width, height] = fitWithin(videoInfo.w, videoInfo.h, 400, 350);

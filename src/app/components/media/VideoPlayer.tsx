@@ -4,12 +4,19 @@ import { useHoverPlay } from '../../hooks/useHoverPlay';
 
 export type VideoPlayerProps = Pick<
   VideoHTMLAttributes<HTMLVideoElement>,
-  'src' | 'title' | 'onLoadedMetadata' | 'onError'
+  'src' | 'title' | 'style' | 'onLoadedMetadata' | 'onError'
 > & {
   playback: 'video' | 'gif';
 };
 
-export function VideoPlayer({ playback, src, title, onLoadedMetadata, onError }: VideoPlayerProps) {
+export function VideoPlayer({
+  playback,
+  src,
+  title,
+  style,
+  onLoadedMetadata,
+  onError,
+}: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const { lowAnimationMode, hovered, hoverProps } = useHoverPlay();
   const gifLike = playback === 'gif';
@@ -33,6 +40,7 @@ export function VideoPlayer({ playback, src, title, onLoadedMetadata, onError }:
       ref={videoRef}
       src={src}
       title={title}
+      style={style}
       controls={!gifLike}
       loop={gifLike}
       muted={gifLike}

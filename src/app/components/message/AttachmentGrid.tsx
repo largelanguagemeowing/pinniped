@@ -18,7 +18,11 @@ export function AttachmentGrid({ items, caption, stacked }: AttachmentGridProps)
       {caption && <div className={css.AttachmentCaption}>{caption}</div>}
       <div className={stacked ? css.AttachmentStack : css.AttachmentGrid}>
         {items.map(({ key, node }) => (
-          <div key={key} className={stacked ? css.AttachmentStackItem : css.AttachmentItem}>
+          <div
+            key={key}
+            className={stacked ? css.AttachmentStackItem : css.AttachmentItem}
+            data-attachment-cell
+          >
             {node}
           </div>
         ))}
