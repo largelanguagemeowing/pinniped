@@ -18,7 +18,7 @@ import {
 } from 'folds';
 import { stopPropagation } from '../../utils/keyboard';
 import { isRoomAlias, isRoomId } from '../../utils/matrix';
-import { parseMatrixToRoom, parseMatrixToRoomEvent, testMatrixTo } from '../../plugins/matrix-to';
+import { parseMatrixLink, testMatrixLink } from '../../plugins/matrix-link';
 import { tryDecodeURIComponent } from '../../utils/dom';
 
 type JoinAddressProps = {
@@ -42,17 +42,14 @@ export function JoinAddressPrompt({ onOpen, onCancel }: JoinAddressProps) {
       return;
     }
 
-    if (testMatrixTo(address)) {
-      const decodedAddress = tryDecodeURIComponent(address);
-      const toRoom = parseMatrixToRoom(decodedAddress);
-      if (toRoom) {
-        onOpen(toRoom.roomIdOrAlias, toRoom.viaServers);
+    if (testMatrixLink(address)) {
+      const link = parseMatrixLink(tryDecodeURIComponent(address));
+      if (link?.type === 'room') {
+        onOpen(link.roomIdOrAlias, link.viaServers);
         return;
       }
-
-      const toEvent = parseMatrixToRoomEvent(decodedAddress);
-      if (toEvent) {
-        onOpen(toEvent.roomIdOrAlias, toEvent.viaServers, toEvent.eventId);
+      if (link?.type === 'event') {
+        onOpen(link.roomIdOrAlias, link.viaServers, link.eventId);
         return;
       }
     }

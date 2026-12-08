@@ -33,7 +33,7 @@ import { VideoPlayer } from './media/VideoPlayer';
 import { ImageViewer } from './image-viewer';
 import { PdfViewer } from './Pdf-viewer';
 import { TextViewer } from './text-viewer';
-import { testMatrixTo } from '../plugins/matrix-to';
+import { selectPreviewUrls } from '../utils/previewUrls';
 import { getOoyeGifVideoUrl, parseOoyeGif } from '../utils/ooye';
 import { IImageContent } from '../../types/matrix/common';
 import { isMediaAutoEmbedUrl } from '../utils/mediaAutoEmbed';
@@ -108,7 +108,7 @@ export function RenderMessageContent({
   };
 
   const renderUrlsPreview = (urls: string[]) => {
-    const filteredUrls = urls.filter((url) => !testMatrixTo(url));
+    const filteredUrls = selectPreviewUrls(urls);
     if (filteredUrls.length === 0) return undefined;
     const mediaUrls = filteredUrls.filter((url) => isMediaAutoEmbedUrl(url, mediaEmbedHosts));
     const previewUrls = filteredUrls.filter((url) => !isMediaAutoEmbedUrl(url, mediaEmbedHosts));

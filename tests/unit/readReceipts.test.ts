@@ -269,3 +269,19 @@ describe('getRoomUnreadInfo (where the timeline opens)', () => {
     expect(getRoomUnreadInfo(client, room, true)).toBeUndefined();
   });
 });
+
+describe('getReadReceiptTs', () => {
+  it('is 0 without a receipt', async () => {
+    const { getReadReceiptTs } = await load();
+    const { room } = setup([msg('$1', OTHER, 1)]);
+    expect(getReadReceiptTs(room, '@nobody:x')).toBe(0);
+  });
+
+  it('takes the later of the public and private receipt', async () => {
+    const { getReadReceiptTs } = await load();
+    const { room } = setup([msg('$1', ME, 1), msg('$2', ME, 2)]);
+    room.addReceipt(receipt('$1', ReceiptType.Read, 50, OTHER));
+    room.addReceipt(receipt('$2', ReceiptType.ReadPrivate, 80, OTHER));
+    expect(getReadReceiptTs(room, OTHER)).toBe(80);
+  });
+});

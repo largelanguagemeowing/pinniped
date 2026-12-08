@@ -18,12 +18,7 @@ import {
   UnorderedListElement,
 } from './slate';
 import { createEmoticonElement, createMentionElement } from './utils';
-import {
-  parseMatrixToRoom,
-  parseMatrixToRoomEvent,
-  parseMatrixToUser,
-  testMatrixTo,
-} from '../../plugins/matrix-to';
+import { parseMatrixLink } from '../../plugins/matrix-link';
 import { tryDecodeURIComponent } from '../../utils/dom';
 import {
   escapeMarkdownInlineSequences,
@@ -102,31 +97,27 @@ const getInlineNonMarkElement = (node: Element): MentionElement | EmoticonElemen
   if (node.name === 'a') {
     const href = tryDecodeURIComponent(node.attribs.href);
     if (typeof href !== 'string') return undefined;
-    if (testMatrixTo(href)) {
-      const userMention = parseMatrixToUser(href);
-      if (userMention) {
-        return createMentionElement(userMention, getText(node) || userMention, false);
-      }
-      const roomMention = parseMatrixToRoom(href);
-      if (roomMention) {
-        return createMentionElement(
-          roomMention.roomIdOrAlias,
-          getText(node) || roomMention.roomIdOrAlias,
-          false,
-          undefined,
-          roomMention.viaServers
-        );
-      }
-      const eventMention = parseMatrixToRoomEvent(href);
-      if (eventMention) {
-        return createMentionElement(
-          eventMention.roomIdOrAlias,
-          getText(node) || eventMention.roomIdOrAlias,
-          false,
-          eventMention.eventId,
-          eventMention.viaServers
-        );
-      }
+    const link = parseMatrixLink(href);
+    if (link?.type === 'user') {
+      return createMentionElement(link.userId, getText(node) || link.userId, false);
+    }
+    if (link?.type === 'room') {
+      return createMentionElement(
+        link.roomIdOrAlias,
+        getText(node) || link.roomIdOrAlias,
+        false,
+        undefined,
+        link.viaServers
+      );
+    }
+    if (link?.type === 'event') {
+      return createMentionElement(
+        link.roomIdOrAlias,
+        getText(node) || link.roomIdOrAlias,
+        false,
+        link.eventId,
+        link.viaServers
+      );
     }
   }
   return undefined;

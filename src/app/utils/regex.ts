@@ -30,8 +30,10 @@ export const EMOJI_PATTERN = `[#*0-9]\uFE0F?\u20E3|[\xA9\xAE\u203C\u2049\u2122\u
 
 // Thumbs up emoji found to have Variation Selector 16 at the end
 // so included variation selector pattern in regex
+// shortcodes exclude colons and whitespace; `.+?` could also match the separators, which made
+// the nested repeats backtrack exponentially on long colon-and-space text
 export const JUMBO_EMOJI_REG = new RegExp(
-  `^(((${EMOJI_PATTERN})|(:.+?:))(${VARIATION_SELECTOR_PATTERN}|\\s)*){1,10}$`
+  `^(((${EMOJI_PATTERN})|(:[^:\\s]+:))(${VARIATION_SELECTOR_PATTERN}|\\s)*){1,10}$`
 );
 
 const WRAPPED_URL_REG = /<(https?:\/\/[^\s<>]+)>/g;

@@ -109,6 +109,11 @@ export const CodeBlockInternal = style([
   },
 ]);
 
+export const CodeBlockWrap = style({
+  whiteSpace: 'pre-wrap',
+  overflowWrap: 'anywhere',
+});
+
 export const CodeBlockBottomShadow = style({
   position: 'absolute',
   bottom: 0,

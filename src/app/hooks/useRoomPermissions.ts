@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { MessageEvent } from '../../types/matrix/room';
 import {
   IPowerLevels,
   PowerLevelActions,
@@ -46,6 +47,17 @@ export const getRoomPermissionsAPI = (
 
   return api;
 };
+
+// a message in an encrypted room is sent as m.room.encrypted, which is the type the power levels gate
+export const canSendRoomMessage = (
+  permissions: RoomPermissionsAPI,
+  userId: string,
+  encrypted: boolean
+): boolean =>
+  permissions.event(
+    encrypted ? MessageEvent.RoomMessageEncrypted : MessageEvent.RoomMessage,
+    userId
+  );
 
 export const useRoomPermissions = (
   creators: Set<string>,

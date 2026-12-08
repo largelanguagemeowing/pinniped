@@ -33,12 +33,7 @@ import { getMemberDisplayName } from '../utils/room';
 import { EMOJI_PATTERN, sanitizeForRegex, URL_NEG_LB } from '../utils/regex';
 import { getHexcodeForEmoji, getShortcodeFor } from './emoji';
 import { findAndReplace } from '../utils/findAndReplace';
-import {
-  parseMatrixToRoom,
-  parseMatrixToRoomEvent,
-  parseMatrixToUser,
-  testMatrixTo,
-} from './matrix-to';
+import { parseMatrixLink, testMatrixLink } from './matrix-link';
 import { onEnterOrSpace } from '../utils/keyboard';
 import { copyToClipboard, tryDecodeURIComponent } from '../utils/dom';
 import { useTimeoutToggle } from '../hooks/useTimeoutToggle';
@@ -79,8 +74,9 @@ export const renderMatrixMention = (
   href: string,
   customProps: ComponentPropsWithoutRef<'a'>
 ) => {
-  const userId = parseMatrixToUser(href);
-  if (userId) {
+  const link = parseMatrixLink(href);
+  if (link?.type === 'user') {
+    const { userId } = link;
     const currentRoom = mx.getRoom(currentRoomId);
 
     return (
@@ -97,9 +93,8 @@ export const renderMatrixMention = (
     );
   }
 
-  const matrixToRoom = parseMatrixToRoom(href);
-  if (matrixToRoom) {
-    const { roomIdOrAlias, viaServers } = matrixToRoom;
+  if (link?.type === 'room') {
+    const { roomIdOrAlias, viaServers } = link;
     const mentionRoom = mx.getRoom(
       isRoomAlias(roomIdOrAlias) ? getCanonicalAliasRoomId(mx, roomIdOrAlias) : roomIdOrAlias
     );
@@ -121,9 +116,8 @@ export const renderMatrixMention = (
     );
   }
 
-  const matrixToRoomEvent = parseMatrixToRoomEvent(href);
-  if (matrixToRoomEvent) {
-    const { roomIdOrAlias, eventId, viaServers } = matrixToRoomEvent;
+  if (link?.type === 'event') {
+    const { roomIdOrAlias, eventId, viaServers } = link;
     const mentionRoom = mx.getRoom(
       isRoomAlias(roomIdOrAlias) ? getCanonicalAliasRoomId(mx, roomIdOrAlias) : roomIdOrAlias
     );
@@ -155,7 +149,7 @@ export const factoryRenderLinkifyWithMention = (
   mentionRender: (href: string) => JSX.Element | undefined
 ): LinkifyRender => {
   const render: LinkifyRender = ({ tagName, attributes, content }) => {
-    if (tagName === 'a' && testMatrixTo(tryDecodeURIComponent(attributes.href))) {
+    if (tagName === 'a' && testMatrixLink(tryDecodeURIComponent(attributes.href))) {
       const mention = mentionRender(tryDecodeURIComponent(attributes.href));
       if (mention) return mention;
     }
@@ -251,6 +245,8 @@ export function CodeBlock({
   );
 
   const [expanded, setExpand] = useState(false);
+  // text without a language is usually prose or a log, which reads better wrapped
+  const [wrap, setWrap] = useState(!language);
   const [copied, setCopied] = useTimeoutToggle();
 
   const handleCopy = () => {
@@ -271,6 +267,15 @@ export function CodeBlock({
           </Text>
         </Box>
         <Box shrink="No" gap="200">
+          <Chip
+            variant={wrap ? 'Success' : 'Surface'}
+            fill="None"
+            radii="Pill"
+            aria-pressed={wrap}
+            onClick={() => setWrap(!wrap)}
+          >
+            <Text size="B300">Wrap</Text>
+          </Chip>
           <Chip
             variant={copied ? 'Success' : 'Surface'}
             fill="None"
@@ -305,7 +310,10 @@ export function CodeBlock({
         visibility="Hover"
         hideTrack
       >
-        <div id="code-block-content" className={css.CodeBlockInternal}>
+        <div
+          id="code-block-content"
+          className={classNames(css.CodeBlockInternal, wrap && css.CodeBlockWrap)}
+        >
           {domToReact(children, opts)}
         </div>
       </Scroll>
@@ -456,7 +464,7 @@ export const getReactCustomHtmlParser = (
           }
         }
 
-        if (name === 'a' && testMatrixTo(tryDecodeURIComponent(attribs.href))) {
+        if (name === 'a' && testMatrixLink(tryDecodeURIComponent(attribs.href))) {
           const content = children.find((child) => !(child instanceof DOMText))
             ? undefined
             : children.map((c) => (c instanceof DOMText ? c.data : '')).join();

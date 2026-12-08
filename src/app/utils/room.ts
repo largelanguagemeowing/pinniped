@@ -251,6 +251,13 @@ export const roomHaveNotification = (room: Room): boolean => {
   return total > 0 || highlight > 0;
 };
 
+// when the user's latest read receipt, public or private, was sent; 0 without one
+export const getReadReceiptTs = (room: Room, userId: string): number =>
+  Math.max(
+    room.getReadReceiptForUserId(userId, false, ReceiptType.Read)?.data.ts ?? 0,
+    room.getReadReceiptForUserId(userId, false, ReceiptType.ReadPrivate)?.data.ts ?? 0
+  );
+
 export const roomHaveUnread = (mx: MatrixClient, room: Room) => {
   const userId = mx.getUserId();
   if (!userId) return false;
@@ -265,10 +272,7 @@ export const roomHaveUnread = (mx: MatrixClient, room: Room) => {
   // case right after a restart (only the cached sync window is in memory). The
   // receipt's own timestamp still says when we read, so use it to tell events
   // we already read from newer ones.
-  const receiptTs = Math.max(
-    room.getReadReceiptForUserId(userId, false, ReceiptType.Read)?.data.ts ?? 0,
-    room.getReadReceiptForUserId(userId, false, ReceiptType.ReadPrivate)?.data.ts ?? 0
-  );
+  const receiptTs = getReadReceiptTs(room, userId);
   // Marking a room read here remembers the newest event's timestamp, so an
   // event at exactly that time is read.
   const localTs = getLocalReadTs(room.roomId);
