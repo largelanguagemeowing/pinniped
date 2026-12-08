@@ -49,9 +49,13 @@ const splitSiteName = (siteName?: string): [string | undefined, string | undefin
 const isLargeImage = (width?: number, height?: number): boolean =>
   !!width && !!height && width >= 300 && width / height >= 1.2;
 
-// A GIF page's preview (Tenor, Giphy) is the animation: its text only describes the page.
-const isAnimatedImage = (prev: IPreviewUrlResponse): boolean =>
-  !!getString(prev, 'og:image') && getString(prev, 'og:image:type') === 'image/gif';
+// A GIF page (Tenor, Giphy) is a video page previewed by its animation, and its text only
+// describes the page. A GIF on any other page is one of its images, such as a 1x1 lazy-load
+// placeholder that Synapse's image fallback picked.
+const isGifPage = (prev: IPreviewUrlResponse): boolean =>
+  !!getString(prev, 'og:image') &&
+  getString(prev, 'og:image:type') === 'image/gif' &&
+  !!getString(prev, 'og:type')?.startsWith('video.');
 
 const fitLargeImage = (width: number, height: number) => {
   const scale = Math.min(1, LARGE_IMG_MAX_WIDTH / width, LARGE_IMG_MAX_HEIGHT / height);
@@ -95,8 +99,8 @@ export const UrlPreviewCard = as<'article', { url: string; ts: number }>(
 
     if (!title && !description && !imgMxc) return null;
 
-    const animated = isAnimatedImage(prev);
-    const large = animated ? !!imgWidth && !!imgHeight : isLargeImage(imgWidth, imgHeight);
+    const gifPage = isGifPage(prev);
+    const large = gifPage ? !!imgWidth && !!imgHeight : isLargeImage(imgWidth, imgHeight);
     const thumbSrc = imgMxc
       ? mxcUrlToHttp(
           mx,
@@ -108,7 +112,7 @@ export const UrlPreviewCard = as<'article', { url: string; ts: number }>(
           false,
           undefined,
           // servers thumbnail only the first frame unless asked for the animation
-          animated || undefined
+          gifPage || undefined
         )
       : null;
     const fullImgSrc = imgMxc ? mxcUrlToHttp(mx, imgMxc, useAuthentication) : null;
@@ -116,6 +120,8 @@ export const UrlPreviewCard = as<'article', { url: string; ts: number }>(
     if (imgAttempt === 0) imgSrc = thumbSrc ?? fullImgSrc;
     else if (imgAttempt === 1) imgSrc = fullImgSrc;
     const largeSize = large && imgWidth && imgHeight ? fitLargeImage(imgWidth, imgHeight) : null;
+    // the text comes back when the animation fails to load
+    const animationOnly = gifPage && imgSrc !== null;
 
     const imgProps = {
       src: imgSrc ?? undefined,
@@ -128,7 +134,7 @@ export const UrlPreviewCard = as<'article', { url: string; ts: number }>(
 
     return (
       <UrlPreview thumbnail={!!imgSrc && !largeSize} {...props} ref={ref}>
-        {!animated && (
+        {!animationOnly && (
           <UrlPreviewContent>
             {provider && <UrlPreviewProvider>{provider}</UrlPreviewProvider>}
             {author && <UrlPreviewAuthor>{author}</UrlPreviewAuthor>}

@@ -35,10 +35,22 @@ const tenor = {
   'og:title': 'Get Real GIF - Get Real - Discover & Share GIFs',
   'og:description': 'Click to view the GIF',
   'og:site_name': 'Tenor',
+  'og:type': 'video.other',
+  'og:video': 'https://media.tenor.com/Bz5pfRIu81oAAAPs/get-real.webm',
   'og:image': 'mxc://hs.example/gif',
   'og:image:type': 'image/gif',
   'og:image:width': 491,
   'og:image:height': 498,
+};
+// Synapse's preview of a GitLab sign-in page: its only <img> is a lazy-load placeholder, a 1x1 GIF
+const gitlabSignIn = {
+  'og:title': 'Sign in · GitLab',
+  'og:description': 'GitLab Community Edition',
+  'og:image:width': 1,
+  'og:image:height': 1,
+  'og:image': 'mxc://hs.example/placeholder',
+  'og:image:type': 'image/gif',
+  'matrix:image:size': 37,
 };
 const article = {
   'og:title': 'An article',
@@ -64,8 +76,15 @@ const render = async (content: Record<string, unknown>) => {
   await act(async () => {
     tree = create(<UrlPreviewCard url="https://tenor.com/view/get-real-gif-26176788" ts={1} />);
   });
-  const imgs = tree.root.findAll((n: ReactTestInstance) => n.type === 'img');
-  return { text: visibleText(tree.toJSON()), imgSrcs: imgs.map((i) => i.props.src as string) };
+  const imgs = () => tree.root.findAll((n: ReactTestInstance) => n.type === 'img');
+  return {
+    text: visibleText(tree.toJSON()),
+    imgSrcs: imgs().map((i) => i.props.src as string),
+    failImage: async () => {
+      await act(async () => imgs()[0].props.onError());
+      return visibleText(tree.toJSON());
+    },
+  };
 };
 
 describe('UrlPreviewCard', () => {
@@ -87,5 +106,20 @@ describe('UrlPreviewCard', () => {
   it('shows no animation for a preview without an image that says it is a GIF', async () => {
     const { text } = await render({ ...tenor, 'og:image:type': undefined });
     expect(text).toContain('Click to view the GIF');
+  });
+
+  it('keeps the text of a page whose only GIF is one of its images', async () => {
+    const { text, imgSrcs } = await render(gitlabSignIn);
+    expect(text).toContain('Sign in · GitLab');
+    expect(text).toContain('GitLab Community Edition');
+    expect(new URL(imgSrcs[0]).searchParams.has('animated')).toBe(false);
+  });
+
+  it("shows a GIF page's text once its animation fails to load", async () => {
+    const { failImage } = await render(tenor);
+    // the thumbnail fails, then the full image
+    await failImage();
+    const text = await failImage();
+    expect(text).toContain('Get Real GIF');
   });
 });
