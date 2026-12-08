@@ -49,6 +49,10 @@ const splitSiteName = (siteName?: string): [string | undefined, string | undefin
 const isLargeImage = (width?: number, height?: number): boolean =>
   !!width && !!height && width >= 300 && width / height >= 1.2;
 
+// A GIF page's preview (Tenor, Giphy) is the animation: its text only describes the page.
+const isAnimatedImage = (prev: IPreviewUrlResponse): boolean =>
+  !!getString(prev, 'og:image') && getString(prev, 'og:image:type') === 'image/gif';
+
 const fitLargeImage = (width: number, height: number) => {
   const scale = Math.min(1, LARGE_IMG_MAX_WIDTH / width, LARGE_IMG_MAX_HEIGHT / height);
   return { width: Math.round(width * scale), height: Math.round(height * scale) };
@@ -91,7 +95,8 @@ export const UrlPreviewCard = as<'article', { url: string; ts: number }>(
 
     if (!title && !description && !imgMxc) return null;
 
-    const large = isLargeImage(imgWidth, imgHeight);
+    const animated = isAnimatedImage(prev);
+    const large = animated ? !!imgWidth && !!imgHeight : isLargeImage(imgWidth, imgHeight);
     const thumbSrc = imgMxc
       ? mxcUrlToHttp(
           mx,
@@ -100,7 +105,10 @@ export const UrlPreviewCard = as<'article', { url: string; ts: number }>(
           large ? LARGE_IMG_MAX_WIDTH * 2 : 160,
           large ? LARGE_IMG_MAX_HEIGHT * 2 : 160,
           'scale',
-          false
+          false,
+          undefined,
+          // servers thumbnail only the first frame unless asked for the animation
+          animated || undefined
         )
       : null;
     const fullImgSrc = imgMxc ? mxcUrlToHttp(mx, imgMxc, useAuthentication) : null;
@@ -120,16 +128,18 @@ export const UrlPreviewCard = as<'article', { url: string; ts: number }>(
 
     return (
       <UrlPreview thumbnail={!!imgSrc && !largeSize} {...props} ref={ref}>
-        <UrlPreviewContent>
-          {provider && <UrlPreviewProvider>{provider}</UrlPreviewProvider>}
-          {author && <UrlPreviewAuthor>{author}</UrlPreviewAuthor>}
-          {title && (
-            <UrlPreviewTitle href={url} target="_blank" rel="noreferrer noopener">
-              {title}
-            </UrlPreviewTitle>
-          )}
-          {description && <UrlPreviewDescription>{description}</UrlPreviewDescription>}
-        </UrlPreviewContent>
+        {!animated && (
+          <UrlPreviewContent>
+            {provider && <UrlPreviewProvider>{provider}</UrlPreviewProvider>}
+            {author && <UrlPreviewAuthor>{author}</UrlPreviewAuthor>}
+            {title && (
+              <UrlPreviewTitle href={url} target="_blank" rel="noreferrer noopener">
+                {title}
+              </UrlPreviewTitle>
+            )}
+            {description && <UrlPreviewDescription>{description}</UrlPreviewDescription>}
+          </UrlPreviewContent>
+        )}
         {imgSrc &&
           (largeSize ? (
             <UrlPreviewImg
