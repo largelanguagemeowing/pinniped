@@ -111,7 +111,7 @@ import { isUserActive } from '../../state/idle';
 import { useDebounce } from '../../hooks/useDebounce';
 import { getResizeObserverEntry, useResizeObserver } from '../../hooks/useResizeObserver';
 import * as css from './RoomTimeline.css';
-import { isEventHidden } from './eventVisibility';
+import { hidesBridgedEmbeds, isEventHidden } from './eventVisibility';
 import {
   useLiveEventArrive,
   useLiveTimelineRefresh,
@@ -427,6 +427,7 @@ export function RoomTimeline({
   const [legacyUsernameColor] = useSetting(settingsAtom, 'legacyUsernameColor');
   const [hideMembershipEvents] = useSetting(settingsAtom, 'hideMembershipEvents');
   const [hideNickAvatarEvents] = useSetting(settingsAtom, 'hideNickAvatarEvents');
+  const [hideBridgedEmbeds] = useSetting(settingsAtom, 'hideBridgedEmbeds');
   const [mediaAutoLoad] = useSetting(settingsAtom, 'mediaAutoLoad');
   const showUrlPreview = useUrlPreviewSetting()(room);
   const [showHiddenEvents] = useSetting(settingsAtom, 'showHiddenEvents');
@@ -1893,6 +1894,7 @@ export function RoomTimeline({
       showHiddenEvents,
       hideMembershipEvents,
       hideNickAvatarEvents,
+      hideBridgedEmbeds: hidesBridgedEmbeds(hideBridgedEmbeds, showUrlPreview),
       hasRenderer: (eventType) => eventType in typeRenderers,
     });
   useLayoutEffect(() => {

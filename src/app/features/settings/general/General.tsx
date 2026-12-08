@@ -516,6 +516,7 @@ function Messages() {
     settingsAtom,
     'hideNickAvatarEvents'
   );
+  const [hideBridgedEmbeds, setHideBridgedEmbeds] = useSetting(settingsAtom, 'hideBridgedEmbeds');
   const [mediaAutoLoad, setMediaAutoLoad] = useSetting(settingsAtom, 'mediaAutoLoad');
   const [urlPreview, setUrlPreview] = useSetting(settingsAtom, 'urlPreview');
   const [encUrlPreview, setEncUrlPreview] = useSetting(settingsAtom, 'encUrlPreview');
@@ -545,6 +546,15 @@ function Messages() {
               value={hideNickAvatarEvents}
               onChange={setHideNickAvatarEvents}
             />
+          }
+        />
+      </SequenceCard>
+      <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">
+        <SettingTile
+          title="Hide Bridged Embeds"
+          description="Hide the link cards an OOYE bridge posts after a message. They are always hidden where link previews show, since those show the same links."
+          after={
+            <Switch variant="Primary" value={hideBridgedEmbeds} onChange={setHideBridgedEmbeds} />
           }
         />
       </SequenceCard>

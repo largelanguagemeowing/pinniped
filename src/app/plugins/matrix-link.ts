@@ -4,10 +4,8 @@ import {
   parseMatrixToUser,
   testMatrixTo,
 } from './matrix-to';
-import { MatrixUriTarget, parseMatrixUri, testMatrixUri } from './matrix-uri';
-
-// a link to a user, room or event, written as a matrix.to URL or a matrix: URI
-export type MatrixLink = MatrixUriTarget;
+import { MatrixLink } from '../../types/matrix/link';
+import { parseMatrixUri, testMatrixUri } from './matrix-uri';
 
 export const testMatrixLink = (href: string): boolean => testMatrixTo(href) || testMatrixUri(href);
 

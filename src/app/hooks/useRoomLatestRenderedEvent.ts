@@ -1,14 +1,26 @@
 import { MatrixEvent, Room, RoomEvent, RoomEventHandlerMap } from 'matrix-js-sdk';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { settingsAtom } from '../state/settings';
 import { useSetting } from '../state/hooks/settings';
 import { MessageEvent, StateEvent } from '../../types/matrix/room';
-import { isMembershipChanged, reactionOrEditEvent } from '../utils/room';
+import { reactionOrEditEvent } from '../utils/room';
+import { hidesBridgedEmbeds, isHiddenByPreference } from '../features/room/eventVisibility';
+import { useUrlPreviewSetting } from './useUrlPreview';
 
 export const useRoomLatestRenderedEvent = (room: Room) => {
   const [hideMembershipEvents] = useSetting(settingsAtom, 'hideMembershipEvents');
   const [hideNickAvatarEvents] = useSetting(settingsAtom, 'hideNickAvatarEvents');
+  const [hideBridgedEmbeds] = useSetting(settingsAtom, 'hideBridgedEmbeds');
   const [showHiddenEvents] = useSetting(settingsAtom, 'showHiddenEvents');
+  const previewsOn = useUrlPreviewSetting()(room);
+  const preferences = useMemo(
+    () => ({
+      hideMembershipEvents,
+      hideNickAvatarEvents,
+      hideBridgedEmbeds: hidesBridgedEmbeds(hideBridgedEmbeds, previewsOn),
+    }),
+    [hideMembershipEvents, hideNickAvatarEvents, hideBridgedEmbeds, previewsOn]
+  );
   const [latestEvent, setLatestEvent] = useState<MatrixEvent>();
 
   useEffect(() => {
@@ -19,12 +31,8 @@ export const useRoomLatestRenderedEvent = (room: Room) => {
 
         if (!evt) continue;
         if (reactionOrEditEvent(evt)) continue;
-        if (evt.getType() === StateEvent.RoomMember) {
-          const membershipChanged = isMembershipChanged(evt);
-          if (membershipChanged && hideMembershipEvents) continue;
-          if (!membershipChanged && hideNickAvatarEvents) continue;
-          return evt;
-        }
+        if (isHiddenByPreference(evt, preferences)) continue;
+        if (evt.getType() === StateEvent.RoomMember) return evt;
 
         if (
           evt.getType() === MessageEvent.RoomMessage ||
@@ -51,7 +59,7 @@ export const useRoomLatestRenderedEvent = (room: Room) => {
     return () => {
       room.removeListener(RoomEvent.Timeline, handleTimelineEvent);
     };
-  }, [room, hideMembershipEvents, hideNickAvatarEvents, showHiddenEvents]);
+  }, [room, preferences, showHiddenEvents]);
 
   return latestEvent;
 };

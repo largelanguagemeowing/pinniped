@@ -1,16 +1,11 @@
 // https://spec.matrix.org/latest/appendices/#matrix-uri-scheme
 // identifiers carry no sigil in the path: matrix:u/alice:x.org, matrix:r/room:x.org,
 // matrix:roomid/!id, optionally followed by /e/event; `via` repeats in the query
-import type { MatrixToRoom, MatrixToRoomEvent } from './matrix-to';
+import type { MatrixLink } from '../../types/matrix/link';
 
 const MATRIX_URI = /^matrix:/i;
 
 export const testMatrixUri = (href: string): boolean => MATRIX_URI.test(href);
-
-export type MatrixUriTarget =
-  | { type: 'user'; userId: string }
-  | ({ type: 'room' } & MatrixToRoom)
-  | ({ type: 'event' } & MatrixToRoomEvent);
 
 const decodeSegment = (segment: string): string | undefined => {
   try {
@@ -33,7 +28,7 @@ const parseUrl = (href: string): URL | undefined => {
 
 const ROOM_SIGILS: Record<string, string> = { r: '#', roomid: '!' };
 
-export const parseMatrixUri = (href: string): MatrixUriTarget | undefined => {
+export const parseMatrixUri = (href: string): MatrixLink | undefined => {
   if (!testMatrixUri(href)) return undefined;
   const url = parseUrl(href);
   // `matrix://host/...` is a URL with an authority; the scheme has none

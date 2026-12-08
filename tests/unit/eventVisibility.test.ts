@@ -2,7 +2,9 @@ import { EventType, M_POLL_END, MatrixEvent } from 'matrix-js-sdk';
 import { describe, expect, it } from 'vitest';
 import {
   isEventHidden,
+  isHiddenByPreference,
   type EventVisibilityOpts,
+  type HidePreferences,
 } from '../../src/app/features/room/eventVisibility';
 
 const opts = (over: Partial<EventVisibilityOpts> = {}): EventVisibilityOpts => ({
@@ -10,6 +12,7 @@ const opts = (over: Partial<EventVisibilityOpts> = {}): EventVisibilityOpts => (
   showHiddenEvents: false,
   hideMembershipEvents: false,
   hideNickAvatarEvents: false,
+  hideBridgedEmbeds: false,
   hasRenderer: (t) => t === EventType.RoomMessage || t === EventType.RoomMember,
   ...over,
 });
@@ -78,5 +81,29 @@ describe('isEventHidden', () => {
     expect(isEventHidden(state, opts({ showHiddenEvents: true }))).toBe(false);
     expect(isEventHidden(custom, opts({ showHiddenEvents: true }))).toBe(false);
     expect(isEventHidden(empty, opts({ showHiddenEvents: true }))).toBe(true);
+  });
+});
+
+describe('isHiddenByPreference', () => {
+  const prefs = (over: Partial<HidePreferences> = {}): HidePreferences => ({
+    hideMembershipEvents: false,
+    hideNickAvatarEvents: false,
+    hideBridgedEmbeds: false,
+    ...over,
+  });
+  const join = ev({
+    type: EventType.RoomMember,
+    state_key: '@a:x',
+    content: { membership: 'join' },
+  });
+
+  it('hides nothing by default', () => {
+    expect(isHiddenByPreference(message, prefs())).toBe(false);
+    expect(isHiddenByPreference(join, prefs())).toBe(false);
+  });
+
+  it('applies each setting to its own events only', () => {
+    expect(isHiddenByPreference(join, prefs({ hideMembershipEvents: true }))).toBe(true);
+    expect(isHiddenByPreference(message, prefs({ hideMembershipEvents: true }))).toBe(false);
   });
 });

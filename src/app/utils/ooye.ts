@@ -132,3 +132,19 @@ export function parseOoyeGif(
 export function getOoyeGifVideoUrl(content: Record<string, unknown>): string | undefined {
   return parseOoyeGifUnchecked(content)?.videoUrl;
 }
+
+/**
+ * A card the bridge posts after a message for each Discord embed (and invite). The bridge builds it
+ * in one place, `messageToEvent` in src/d2m/converters/message-to-event.js: an m.notice whose
+ * body has "| " put in front of every line, empty ones included, and whose HTML is the embed in
+ * a <blockquote>. The bridge merges further embeds and an embed's extra image into the same event
+ * after that, so the HTML may go on after the quote; the body stays quoted throughout. A notice
+ * quoted by hand (">" in the body) or by another bot has a different body.
+ */
+export function isOoyeEmbed(content: Record<string, unknown>): boolean {
+  const { msgtype, body, formatted_body: formattedBody } = content;
+  if (msgtype !== 'm.notice') return false;
+  if (typeof body !== 'string' || typeof formattedBody !== 'string') return false;
+  if (!body.split('\n').every((line) => line.startsWith('| '))) return false;
+  return formattedBody.startsWith('<blockquote>');
+}

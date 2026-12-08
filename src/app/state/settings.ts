@@ -82,6 +82,8 @@ export interface Settings {
   messageSpacing: MessageSpacing;
   hideMembershipEvents: boolean;
   hideNickAvatarEvents: boolean;
+  /** Hides the link cards an OOYE bridge posts after a message. */
+  hideBridgedEmbeds: boolean;
   mediaAutoLoad: boolean;
   urlPreview: boolean;
   encUrlPreview: boolean;
@@ -175,6 +177,7 @@ const defaultSettings: Settings = {
   messageSpacing: '400',
   hideMembershipEvents: false,
   hideNickAvatarEvents: true,
+  hideBridgedEmbeds: false,
   mediaAutoLoad: true,
   urlPreview: true,
   encUrlPreview: false,

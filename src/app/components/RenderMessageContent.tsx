@@ -34,7 +34,7 @@ import { ImageViewer } from './image-viewer';
 import { PdfViewer } from './Pdf-viewer';
 import { TextViewer } from './text-viewer';
 import { selectPreviewUrls } from '../utils/previewUrls';
-import { getOoyeGifVideoUrl, parseOoyeGif } from '../utils/ooye';
+import { getOoyeGifVideoUrl, isOoyeEmbed, parseOoyeGif } from '../utils/ooye';
 import { IImageContent } from '../../types/matrix/common';
 import { isMediaAutoEmbedUrl } from '../utils/mediaAutoEmbed';
 import { isDirectGifUrl } from '../utils/directGif';
@@ -282,7 +282,10 @@ export function RenderMessageContent({
             linkifyOpts={linkifyOpts}
           />
         )}
-        renderUrlsPreview={urlPreview ? renderUrlsPreview : undefined}
+        // the card is the embed of its links already
+        renderUrlsPreview={
+          urlPreview && !isOoyeEmbed(trimmedContent) ? renderUrlsPreview : undefined
+        }
       />
     );
   }
