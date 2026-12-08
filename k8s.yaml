@@ -45,7 +45,7 @@ spec:
       containers:
         - name: cinny
           # Pinned by digest, so every pod runs the same build; deploys rewrite it (AGENTS.md).
-          image: repo.k8s.mreow.de/githubshit/cinny@sha256:445a501381f6d10edda24b86480ce289f0402ecf0edb5ee3373cca8d574fca16
+          image: repo.k8s.mreow.de/githubshit/cinny@sha256:950a88d16125f9877a69e572a182235180b66e278edddb8025067a026aff77f4
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
