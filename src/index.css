@@ -1,9 +1,13 @@
-@font-face {
-  font-family: Twemoji;
-  src:
-    url('../public/font/Twemoji.v17.0.3.woff2') format('woff2'),
-    url('../public/font/Twemoji.v17.0.3.ttf') format('truetype');
-  font-display: swap;
+/* COLRv1 only, with no v0 or bitmap fallback; Safari lacks COLRv1 and draws the layers as
+   overlapping squares, so it must not load the font and uses its system emoji instead */
+@supports font-tech(color-COLRv1) {
+  @font-face {
+    font-family: Twemoji;
+    src:
+      url('../public/font/Twemoji.v17.0.3.woff2') format('woff2') tech(color-COLRv1),
+      url('../public/font/Twemoji.v17.0.3.ttf') format('truetype') tech(color-COLRv1);
+    font-display: swap;
+  }
 }
 
 :root {
