@@ -13,6 +13,8 @@ on:
       - package.json
       - package-lock.json
       - eslint.config.js
+      - knip.jsonc
+      - .npmrc
       - tsconfig.json
       - vitest.config.ts
       - .github/workflows/checks.yml
@@ -37,4 +39,5 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm run knip
       - run: npm run test:unit

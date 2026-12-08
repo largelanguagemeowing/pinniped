@@ -2,7 +2,7 @@
 // the media upload endpoint; run with `npm run bench:upload:browser`.
 import http from 'node:http';
 import { build } from 'esbuild';
-import { chromium } from 'playwright';
+import { chromium } from '@playwright/test';
 
 const here = new URL('.', import.meta.url).pathname;
 const bundle = await build({

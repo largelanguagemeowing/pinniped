@@ -24,9 +24,11 @@ Commit small, atomic changes with clear messages. History on `fork/dev` is ours,
 
 We own our dependency versions. Upgrade majors when it helps us, one concern per commit, and verify with `npm run typecheck`, `npm run test:unit` and `npm run build` before committing. There is no upstream lockfile to stay close to.
 
-### Release age
+### Release age and dead code
 
 `.npmrc` sets `min-release-age=3`: `npm install` and `npm update` resolve only versions published at least three days ago, so a hijacked release is usually pulled before we can take it. It needs npm 11.10 or newer, which is what `engines.npm` and `engine-strict` enforce (the builder image's Node 24 ships npm 11); npm 10 would otherwise ignore the setting without a word. `npm ci` installs the lockfile as written, so the setting only matters when the lockfile changes. When it blocks a fix you need now, name the package in `min-release-age-exclude[]` in `.npmrc` for that commit. npm has no counterpart to pnpm's `trustPolicy: no-downgrade` (refusing a version published without the provenance an earlier one had); `npm audit signatures` verifies existing signatures only.
+
+`npm run knip` finds unused files, dependencies, unlisted imports and binaries, and runs in the `checks` workflow. Fix a finding by deleting the dead code or listing the real entry point in `knip.jsonc` (with the reason). `npm run knip:exports` lists unused exports and types; it is not in CI yet because of existing findings.
 
 ### Patched dependencies
 

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "include": ["files", "exports", "types", "dependencies", "unlisted", "binaries"],
+  "ignoreExportsUsedInFile": true,
+  "entry": [
+    // bundled by scripts/fork/electron/before-pack.cjs
+    "electron/updater-entry.cjs",
+    // run by the justfile, esbuild and the playwright setup project
+    "scripts/fork/electron/electron-dist.mjs",
+    "tests/bench/browser/entry.ts",
+    "tests/call-stage-harness/{main.tsx,run.mjs}",
+    "tests/e2e/auth.setup.ts",
+  ],
+  // polyfills the bundler resolves without an import in our code (node:events for matrix-js-sdk, vite inject for Buffer)
+  "ignoreDependencies": ["events", "buffer"],
+  // system tools the e2e tests shell out to
+  "ignoreBinaries": ["adb", "openssl"],
+}
