@@ -6,14 +6,10 @@ dotenv.config({ path: process.env.E2E_ENV_FILE ?? '.env.e2e', quiet: true });
 
 const authFile = 'playwright/.auth/user.json';
 const baseURL = process.env.PLAYWRIGHT_BASE_URL?.trim();
-if (!baseURL) {
-  throw new Error(
-    'Missing PLAYWRIGHT_BASE_URL. Copy .env.e2e.example to .env.e2e and set the deployment URL.'
-  );
-}
 
 export default defineConfig({
   testDir: './tests/e2e',
+  globalSetup: './tests/e2e/global-setup.ts',
   timeout: 120_000,
   expect: { timeout: 30_000 },
   workers: 1,
