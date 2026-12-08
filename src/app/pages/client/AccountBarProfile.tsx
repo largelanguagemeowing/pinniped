@@ -44,6 +44,7 @@ import {
   getProfileBanner,
   getProfileBiography,
   getProfilePronouns,
+  getProfileTimeZone,
 } from '../../../types/matrix/profile';
 import * as css from './AccountBar.css';
 
@@ -97,7 +98,12 @@ function AccountMenu({ requestClose, openSettings }: AccountMenuProps) {
           presence={presence && presence.lastActiveTs !== 0 ? presence : undefined}
         />
         <Box direction="Column" gap="300" style={{ padding: config.space.S400 }}>
-          <UserHeroName displayName={displayName} userId={userId} pronouns={pronouns} />
+          <UserHeroName
+            displayName={displayName}
+            userId={userId}
+            pronouns={pronouns}
+            timeZone={getProfileTimeZone(profile.extended)}
+          />
           {(status || richPresence) && (
             <PresenceStatus status={status || undefined} richPresence={richPresence} />
           )}

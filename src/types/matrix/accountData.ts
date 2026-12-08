@@ -34,7 +34,7 @@ export const AccountDataEvent = {
   ImagePackRooms: 'm.image_pack.rooms',
   /** The personal pack; MSC2545 dropped it, so it has no spec equivalent. */
   PoniesUserEmotes: 'im.ponies.user_emotes',
-  /** MSC2545's unstable `ImagePackRooms`. */
+  /** MSC2545's unstable `ImagePackRooms`; copied to it once, then ignored. */
   PoniesEmoteRooms: 'im.ponies.emote_rooms',
 
   SecretStorageDefaultKey: 'm.secret_storage.default_key',
@@ -44,7 +44,10 @@ export const AccountDataEvent = {
 } as const;
 export type AccountDataEvent = (typeof AccountDataEvent)[keyof typeof AccountDataEvent];
 
-/** Pre-rename `im.kibby.*` account data types, migrated to their Pinniped equivalents. */
+/**
+ * Account data types that were renamed (`im.kibby.*`) or that the spec stabilised
+ * (MSC2545's pack list), copied to their current types.
+ */
 export const LEGACY_ACCOUNT_DATA_MIGRATIONS: [
   legacy: keyof AccountDataEvents,
   current: keyof AccountDataEvents,
@@ -52,6 +55,7 @@ export const LEGACY_ACCOUNT_DATA_MIGRATIONS: [
   ['im.kibby.room_order', AccountDataEvent.PinnipedRoomOrder],
   ['im.kibby.gif_favorites', AccountDataEvent.PinnipedGifFavorites],
   ['im.kibby.left_rooms', AccountDataEvent.PinnipedLeftRooms],
+  [AccountDataEvent.PoniesEmoteRooms, AccountDataEvent.ImagePackRooms],
 ];
 
 export type MDirectContent = Record<string, string[]>;

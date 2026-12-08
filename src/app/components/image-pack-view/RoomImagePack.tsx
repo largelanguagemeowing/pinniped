@@ -3,7 +3,13 @@ import { Room } from 'matrix-js-sdk';
 import { usePowerLevels } from '../../hooks/usePowerLevels';
 import { useMatrixClient } from '../../hooks/useMatrixClient';
 import { ImagePackContent } from './ImagePackContent';
-import { ImagePack, PackAddress, PackContent } from '../../plugins/custom-emoji';
+import {
+  ImagePack,
+  PackAddress,
+  PackContent,
+  ROOM_PACK_EVENT,
+  saveRoomPack,
+} from '../../plugins/custom-emoji';
 import { useRoomImagePack } from '../../hooks/useImagePacks';
 import { randomStr } from '../../utils/common';
 import { useRoomPermissions } from '../../hooks/useRoomPermissions';
@@ -21,21 +27,16 @@ export function RoomImagePack({ room, address }: RoomImagePackProps) {
   const creators = useRoomCreators(room);
 
   const permissions = useRoomPermissions(creators, powerLevels);
-  const canEditImagePack = permissions.stateEvent(address.format.stateEvent, userId);
+  const canEditImagePack = permissions.stateEvent(ROOM_PACK_EVENT, userId);
 
   const fallbackPack = useMemo(() => new ImagePack(randomStr(4), {}, address), [address]);
   const imagePack = useRoomImagePack(room, address) ?? fallbackPack;
 
   const handleUpdate = useCallback(
     async (packContent: PackContent) => {
-      await mx.sendStateEvent(
-        address.roomId,
-        address.format.stateEvent,
-        packContent,
-        address.stateKey
-      );
+      await saveRoomPack(mx, room, address, packContent);
     },
-    [mx, address]
+    [mx, room, address]
   );
 
   return (

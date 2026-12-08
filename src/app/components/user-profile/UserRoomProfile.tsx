@@ -27,6 +27,7 @@ import {
   getProfileBanner,
   getProfileBiography,
   getProfilePronouns,
+  getProfileTimeZone,
 } from '../../../types/matrix/profile';
 import { DirectMessageComposer } from './DirectMessageComposer';
 
@@ -90,7 +91,12 @@ export function UserRoomProfile({ userId }: UserRoomProfileProps) {
       <Box direction="Column" gap="500" style={{ padding: config.space.S400 }}>
         <Box direction="Column" gap="400">
           <Box gap="400" alignItems="Start">
-            <UserHeroName displayName={displayName} userId={userId} pronouns={pronouns} />
+            <UserHeroName
+              displayName={displayName}
+              userId={userId}
+              pronouns={pronouns}
+              timeZone={getProfileTimeZone(profile.extended)}
+            />
           </Box>
           <Box alignItems="Center" gap="200" wrap="Wrap">
             {!direct && <PowerChip userId={userId} />}

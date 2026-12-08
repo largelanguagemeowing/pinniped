@@ -254,8 +254,6 @@ export const ImagePackContent = as<'div', ImagePackContentProps>(
           <ImageTileEdit
             defaultShortcode={image.shortcode}
             image={savedImages.get(image.shortcode) ?? image}
-            packUsage={currentMeta.usage}
-            perImageUsage={imagePack.perImageUsage}
             useAuthentication={useAuthentication}
             onCancel={handleImageEditCancel}
             onSave={handleImageEditSave}
@@ -264,7 +262,6 @@ export const ImagePackContent = as<'div', ImagePackContentProps>(
           <ImageTile
             defaultShortcode={image.shortcode}
             image={savedImages.get(image.shortcode) ?? image}
-            packUsage={currentMeta.usage}
             useAuthentication={useAuthentication}
             canEdit={canEditNow}
             onEdit={handleImageEdit}

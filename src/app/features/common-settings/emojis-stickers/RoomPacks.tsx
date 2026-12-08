@@ -24,7 +24,8 @@ import {
   PackAddress,
   packAddressEqual,
   PackContent,
-  SPEC_ROOM_PACK_FORMAT,
+  ROOM_PACK_EVENT,
+  removeRoomPack,
 } from '../../../plugins/custom-emoji';
 import { useRoom } from '../../../hooks/useRoom';
 import { useRoomImagePacks } from '../../../hooks/useImagePacks';
@@ -58,7 +59,7 @@ function CreatePackTile({ packs, roomId }: CreatePackTileProps) {
           },
           images: {},
         };
-        await mx.sendStateEvent(roomId, SPEC_ROOM_PACK_FORMAT.stateEvent, content, stateKey);
+        await mx.sendStateEvent(roomId, ROOM_PACK_EVENT, content, stateKey);
       },
       [mx, roomId]
     )
@@ -78,10 +79,7 @@ function CreatePackTile({ packs, roomId }: CreatePackTileProps) {
 
     let packKey = name.replace(/\s/g, '-');
 
-    const hasPack = (k: string): boolean =>
-      !!packs.find(
-        (pack) => pack.address?.format === SPEC_ROOM_PACK_FORMAT && pack.address.stateKey === k
-      );
+    const hasPack = (k: string): boolean => !!packs.find((pack) => pack.address?.stateKey === k);
     if (hasPack(packKey)) {
       packKey = suffixRename(packKey, hasPack);
     }
@@ -152,9 +150,7 @@ export function RoomPacks({ onViewPack }: RoomPacksProps) {
   const creators = useRoomCreators(room);
 
   const permissions = useRoomPermissions(creators, powerLevels);
-  const canEdit = (address: PackAddress): boolean =>
-    permissions.stateEvent(address.format.stateEvent, mx.getSafeUserId());
-  const canCreate = permissions.stateEvent(SPEC_ROOM_PACK_FORMAT.stateEvent, mx.getSafeUserId());
+  const canManage = permissions.stateEvent(ROOM_PACK_EVENT, mx.getSafeUserId());
 
   const unfilteredPacks = useRoomImagePacks(room);
   const packs = useMemo(() => unfilteredPacks.filter((pack) => !pack.deleted), [unfilteredPacks]);
@@ -167,7 +163,7 @@ export function RoomPacks({ onViewPack }: RoomPacksProps) {
       for (let i = 0; i < removedPacks.length; i += 1) {
         const addr = removedPacks[i];
 
-        await mx.sendStateEvent(room.roomId, addr.format.stateEvent, {}, addr.stateKey);
+        await removeRoomPack(mx, room, addr);
       }
     }, [mx, room, removedPacks])
   );
@@ -215,7 +211,7 @@ export function RoomPacks({ onViewPack }: RoomPacksProps) {
           description={<span className={LineClamp2}>{pack.meta.attribution}</span>}
           before={
             <Box alignItems="Center" gap="300">
-              {canEdit(address) &&
+              {canManage &&
                 (removed ? (
                   <IconButton
                     size="300"
@@ -271,7 +267,7 @@ export function RoomPacks({ onViewPack }: RoomPacksProps) {
     <>
       <Box direction="Column" gap="100">
         <Text size="L400">Sets</Text>
-        {canCreate && <CreatePackTile roomId={room.roomId} packs={packs} />}
+        {canManage && <CreatePackTile roomId={room.roomId} packs={packs} />}
         {packs.map(renderPack)}
         {packs.length === 0 && (
           <SequenceCard

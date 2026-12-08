@@ -86,3 +86,12 @@ export const getYesterday = () => {
   const date = dayjs().subtract(1, 'day');
   return dateFor(date.year(), date.month() + 1, date.date());
 };
+
+/** The wall clock time at `ts` in an IANA time zone. */
+export const timeHourMinuteInZone = (ts: number, timeZone: string, hour24Clock: boolean): string =>
+  new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hour: hour24Clock ? '2-digit' : 'numeric',
+    minute: '2-digit',
+    hourCycle: hour24Clock ? 'h23' : 'h12',
+  }).format(ts);

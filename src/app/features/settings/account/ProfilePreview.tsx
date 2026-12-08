@@ -6,10 +6,15 @@ import { useMediaAuthentication } from '../../../hooks/useMediaAuthentication';
 import { getMxIdLocalPart, mxcUrlToHttp } from '../../../utils/matrix';
 import { UserAvatar } from '../../../components/user-avatar';
 import { nameInitials } from '../../../utils/common';
-import { getProfileBiography, getProfilePronouns } from '../../../../types/matrix/profile';
+import {
+  getProfileBiography,
+  getProfilePronouns,
+  getProfileTimeZone,
+} from '../../../../types/matrix/profile';
 import { useUserPresence } from '../../../hooks/useUserPresence';
 import { useUserRichPresence } from '../../../hooks/useUserRichPresence';
 import { UserRichPresence } from '../../../components/user-profile/UserRichPresence';
+import { UserLocalTime } from '../../../components/user-profile/UserLocalTime';
 import * as css from './ProfilePreview.css';
 
 type ProfilePreviewProps = {
@@ -33,6 +38,7 @@ export function ProfilePreview({ profile, bannerMxc, userId, requestEdit }: Prof
     .map((pronoun) => pronoun.summary)
     .join(', ');
   const biography = getProfileBiography(profile.extended);
+  const timeZone = getProfileTimeZone(profile.extended);
   const presence = useUserPresence(userId);
   const richPresence = useUserRichPresence(userId);
 
@@ -68,6 +74,7 @@ export function ProfilePreview({ profile, bannerMxc, userId, requestEdit }: Prof
               {userId}
             </Text>
             {presence?.status && <Text size="T200">{presence.status}</Text>}
+            {timeZone && <UserLocalTime timeZone={timeZone} />}
           </Box>
           {biography && (
             <Box direction="Column" gap="100">

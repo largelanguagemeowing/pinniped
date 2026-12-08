@@ -15,6 +15,7 @@ import {
   getProfileBanner,
   getProfileBiography,
   getProfilePronouns,
+  getProfileTimeZone,
 } from '../../../types/matrix/profile';
 import { UserHero, UserHeroName } from '../../components/user-profile/UserHero';
 import { IgnoredUserAlert, MutualRoomsChip } from '../../components/user-profile/UserChips';
@@ -75,7 +76,12 @@ export function DmProfileDrawer({ room }: DmProfileDrawerProps) {
             />
             <Box direction="Column" gap="500" style={{ padding: config.space.S400 }}>
               <Box direction="Column" gap="400">
-                <UserHeroName displayName={displayName} userId={userId} pronouns={pronouns} />
+                <UserHeroName
+                  displayName={displayName}
+                  userId={userId}
+                  pronouns={pronouns}
+                  timeZone={getProfileTimeZone(profile.extended)}
+                />
                 {userId !== myUserId && <MutualRoomsChip userId={userId} />}
               </Box>
               {biography && <UserBiography biography={biography} />}

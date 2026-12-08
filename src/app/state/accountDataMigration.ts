@@ -2,8 +2,8 @@ import { MatrixClient } from 'matrix-js-sdk';
 import { LEGACY_ACCOUNT_DATA_MIGRATIONS } from '../../types/matrix/accountData';
 
 /**
- * Copies pre-rename `im.kibby.*` account data to the `club.stablecat.pinniped.*`
- * types. Never overwrites existing new-type data, and leaves the legacy events
+ * Copies legacy account data (pre-rename `im.kibby.*`, MSC2545's unstable pack list) to the
+ * current types. Never overwrites existing new-type data, and leaves the legacy events
  * in place (account data can't be deleted) so older builds keep working.
  */
 export const migrateLegacyAccountData = async (mx: MatrixClient): Promise<void> => {

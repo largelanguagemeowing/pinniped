@@ -200,13 +200,6 @@ export const usePermissionGroups = (): PermissionGroup[] => {
         {
           location: {
             state: true,
-            key: StateEvent.PoniesRoomEmotes,
-          },
-          name: 'Manage Legacy Emoji & Sticker Sets',
-        },
-        {
-          location: {
-            state: true,
             key: StateEvent.RoomServerAcl,
           },
           name: 'Change Server ACLs',

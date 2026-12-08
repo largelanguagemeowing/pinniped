@@ -37,7 +37,6 @@ import {
   ImageUsage,
   PackAddress,
   packAddressEqual,
-  ROOM_PACK_FORMATS,
   updateGlobalPackList,
 } from '../../../plugins/custom-emoji';
 import { LineClamp2 } from '../../../styles/Text.css';
@@ -45,6 +44,7 @@ import { allRoomsAtom } from '../../../state/room-list/roomList';
 import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
 import { stopPropagation } from '../../../utils/keyboard';
 import { getRoomName } from '../../../utils/room';
+import { AccountDataEvent } from '../../../../types/matrix/accountData';
 
 function GlobalPackSelector({
   packs,
@@ -304,20 +304,11 @@ export function GlobalPacks({ onViewPack }: GlobalPacksProps) {
 
   const [applyState, applyChanges] = useAsyncCallback(
     useCallback(async () => {
-      // each format keeps its own list of the packs enabled everywhere
-      await Promise.all(
-        ROOM_PACK_FORMATS.map(async (format) => {
-          const added = selectedPacks.filter((addr) => addr.format === format);
-          const removed = removedPacks.filter((addr) => addr.format === format);
-          if (added.length === 0 && removed.length === 0) return;
-
-          const content =
-            mx.getAccountData(format.globalListEvent)?.getContent<EmoteRoomsContent>() ?? {};
-          await mx.setAccountData(
-            format.globalListEvent,
-            updateGlobalPackList(content, added, removed)
-          );
-        })
+      const content =
+        mx.getAccountData(AccountDataEvent.ImagePackRooms)?.getContent<EmoteRoomsContent>() ?? {};
+      await mx.setAccountData(
+        AccountDataEvent.ImagePackRooms,
+        updateGlobalPackList(content, selectedPacks, removedPacks)
       );
     }, [mx, selectedPacks, removedPacks])
   );

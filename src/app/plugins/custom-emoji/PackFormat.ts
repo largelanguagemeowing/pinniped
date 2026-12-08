@@ -1,39 +1,21 @@
 import { StateEvent } from '../../../types/matrix/room';
 import { AccountDataEvent } from '../../../types/matrix/accountData';
 
-/** Where a room pack lives (its state event type) and where users enable it for all rooms. */
-export type RoomPackFormat = {
-  stateEvent: typeof StateEvent.RoomImagePack | typeof StateEvent.PoniesRoomEmotes;
-  globalListEvent:
-    typeof AccountDataEvent.ImagePackRooms | typeof AccountDataEvent.PoniesEmoteRooms;
-  /** Images may override the pack's usage; the spec dropped this from MSC2545. */
-  perImageUsage: boolean;
-};
+/** The spec's room pack event (Matrix 1.19); packs are written to it. */
+export const ROOM_PACK_EVENT = StateEvent.RoomImagePack;
 
-/** Spec image packs (Matrix 1.19); new room packs are created in this format. */
-export const SPEC_ROOM_PACK_FORMAT: RoomPackFormat = {
-  stateEvent: StateEvent.RoomImagePack,
-  globalListEvent: AccountDataEvent.ImagePackRooms,
-  perImageUsage: false,
-};
+/**
+ * MSC2545's unstable room pack event. Packs in it are read as if they were spec packs (their
+ * per-image usage is ignored) and move to `ROOM_PACK_EVENT` the next time they are saved.
+ */
+export const LEGACY_ROOM_PACK_EVENT = StateEvent.PoniesRoomEmotes;
 
-/** MSC2545's unstable packs, still read and edited in place. */
-export const PONIES_ROOM_PACK_FORMAT: RoomPackFormat = {
-  stateEvent: StateEvent.PoniesRoomEmotes,
-  globalListEvent: AccountDataEvent.PoniesEmoteRooms,
-  perImageUsage: true,
-};
+export const isRoomPackEvent = (stateEventType: string): boolean =>
+  stateEventType === ROOM_PACK_EVENT || stateEventType === LEGACY_ROOM_PACK_EVENT;
 
-export const ROOM_PACK_FORMATS: readonly RoomPackFormat[] = [
-  SPEC_ROOM_PACK_FORMAT,
-  PONIES_ROOM_PACK_FORMAT,
-];
-
-export const roomPackFormatOf = (stateEventType: string): RoomPackFormat | undefined =>
-  ROOM_PACK_FORMATS.find((format) => format.stateEvent === stateEventType);
-
+/** Where users enable room packs for all rooms. */
 export const isGlobalPackListEvent = (accountDataType: string): boolean =>
-  ROOM_PACK_FORMATS.some((format) => format.globalListEvent === accountDataType);
+  accountDataType === AccountDataEvent.ImagePackRooms;
 
 const SHORTCODE_MAX_LENGTH = 100;
 

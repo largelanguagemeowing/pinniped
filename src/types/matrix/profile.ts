@@ -6,6 +6,8 @@ export const MSC4427_BANNER = 'chat.commet.profile_banner';
 export const M_BANNER_URL = 'm.banner_url';
 export const MSC4440_BIOGRAPHY = 'gay.fomx.biography';
 export const M_BIOGRAPHY = 'm.biography';
+export const MSC4175_TIME_ZONE = 'us.cloke.msc4175.tz';
+export const M_TIME_ZONE = 'm.tz';
 
 export const USER_PROFILE_FIELDS = [
   ...RICH_PRESENCE_PROFILE_FIELDS,
@@ -15,6 +17,8 @@ export const USER_PROFILE_FIELDS = [
   M_BANNER_URL,
   MSC4440_BIOGRAPHY,
   M_BIOGRAPHY,
+  MSC4175_TIME_ZONE,
+  M_TIME_ZONE,
 ];
 
 export type ProfilePronoun = {
@@ -59,3 +63,22 @@ export const getProfileBiography = (profile: Record<string, unknown>): string | 
   }) as Record<string, unknown> | undefined;
   return representation ? String(representation.body) : undefined;
 };
+
+/** An IANA time zone name the runtime knows, such as `Europe/Berlin`. */
+export const isTimeZone = (value: unknown): value is string => {
+  if (typeof value !== 'string' || value === '') return false;
+  try {
+    // throws a RangeError for a name it does not know
+    Intl.DateTimeFormat(undefined, { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const getProfileTimeZone = (profile: Record<string, unknown>): string | undefined =>
+  [profile[M_TIME_ZONE], profile[MSC4175_TIME_ZONE]].find(isTimeZone);
+
+/** The key to write: `m.tz` once the server speaks spec v1.16, which contains MSC4175. */
+export const getTimeZoneWriteKey = (specVersions: readonly string[]): string =>
+  specVersions.includes('v1.16') ? M_TIME_ZONE : MSC4175_TIME_ZONE;

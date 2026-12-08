@@ -1,5 +1,5 @@
 import { IImageInfo } from '../../../types/matrix/common';
-import { ImageUsage, PackImage } from './types';
+import { PackImage } from './types';
 
 export class PackImageReader {
   public readonly shortcode: string;
@@ -32,20 +32,10 @@ export class PackImageReader {
     return this.image.info;
   }
 
-  get usage(): ImageUsage[] | undefined {
-    const usg = this.image.usage;
-    if (!Array.isArray(usg)) return undefined;
-
-    const knownUsage = usg.filter((u) => u === ImageUsage.Emoticon || u === ImageUsage.Sticker);
-
-    return knownUsage.length > 0 ? knownUsage : undefined;
-  }
-
   get content(): PackImage {
     return {
       url: this.url,
       body: this.image.body,
-      usage: this.image.usage,
       info: this.image.info,
     };
   }

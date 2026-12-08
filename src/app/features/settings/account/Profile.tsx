@@ -44,10 +44,16 @@ import { ModalWide } from '../../../styles/Modal.css';
 import { createUploadAtom, UploadSuccess } from '../../../state/upload';
 import { CompactUploadCardRenderer } from '../../../components/upload-card';
 import { useCapabilities } from '../../../hooks/useCapabilities';
+import { useSpecVersions } from '../../../hooks/useSpecVersions';
 import {
   getProfilePronouns,
   getProfileBanner,
   getProfileBiography,
+  getProfileTimeZone,
+  getTimeZoneWriteKey,
+  isTimeZone,
+  M_TIME_ZONE,
+  MSC4175_TIME_ZONE,
   MSC4247_PRONOUNS,
   MSC4427_BANNER,
   MSC4440_BIOGRAPHY,
@@ -521,6 +527,109 @@ function ProfilePronouns({ profile }: { profile: UserProfile }) {
   );
 }
 
+function ProfileTimeZone({ profile }: { profile: UserProfile }) {
+  const mx = useMatrixClient();
+  const { versions } = useSpecVersions();
+  const currentValue = getProfileTimeZone(profile.extended) ?? '';
+  const [value, setValue] = useState(currentValue);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
+
+  useEffect(() => setValue(currentValue), [currentValue]);
+
+  const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const trimmed = value.trim();
+  const valid = trimmed === '' || isTimeZone(trimmed);
+
+  const handleSubmit: FormEventHandler<HTMLFormElement> = async (event) => {
+    event.preventDefault();
+    if (!valid) return;
+    const key = getTimeZoneWriteKey(versions);
+    setSaving(true);
+    setError(undefined);
+    try {
+      if (trimmed === '') {
+        await Promise.all(
+          [M_TIME_ZONE, MSC4175_TIME_ZONE]
+            .filter((field) => field in profile.extended)
+            .map((field) => mx.deleteExtendedProfileProperty(field))
+        );
+      } else {
+        await mx.setExtendedProfileProperty(key, trimmed);
+        // one field, so readers never see two answers
+        const other = key === M_TIME_ZONE ? MSC4175_TIME_ZONE : M_TIME_ZONE;
+        if (other in profile.extended) await mx.deleteExtendedProfileProperty(other);
+      }
+    } catch {
+      setError('Could not save your time zone. Try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <SettingTile
+      title={
+        <Text as="span" size="L400">
+          Time Zone
+        </Text>
+      }
+      description="Shown on your profile as your local time."
+    >
+      <Box as="form" onSubmit={handleSubmit} direction="Column" gap="100" grow="Yes">
+        <Box gap="200" grow="Yes">
+          <Box grow="Yes" direction="Column">
+            <Input
+              aria-label="Time zone"
+              list="profile-time-zones"
+              value={value}
+              onChange={(event) => setValue(event.currentTarget.value)}
+              placeholder={deviceTimeZone}
+              maxLength={64}
+              size="400"
+              variant={valid ? 'Secondary' : 'Critical'}
+              radii="300"
+            />
+            <datalist id="profile-time-zones">
+              {Intl.supportedValuesOf('timeZone').map((zone) => (
+                <option key={zone} value={zone} />
+              ))}
+            </datalist>
+          </Box>
+          <Button
+            type="button"
+            size="400"
+            variant="Secondary"
+            fill="Soft"
+            radii="300"
+            disabled={saving || value === deviceTimeZone}
+            onClick={() => setValue(deviceTimeZone)}
+          >
+            <Text size="B400">Use Device</Text>
+          </Button>
+          <Button
+            type="submit"
+            size="400"
+            variant="Success"
+            fill="Solid"
+            radii="300"
+            disabled={saving || !valid || trimmed === currentValue}
+          >
+            {saving && <Spinner variant="Success" fill="Solid" size="300" />}
+            <Text size="B400">Save</Text>
+          </Button>
+        </Box>
+        {!valid && <Text size="T200">Use an IANA time zone name such as Europe/Berlin.</Text>}
+        {error && (
+          <Text role="alert" size="T200">
+            {error}
+          </Text>
+        )}
+      </Box>
+    </SettingTile>
+  );
+}
+
 function ProfileStatus({ userId }: { userId: string }) {
   const mx = useMatrixClient();
   const currentValue = useOwnStatus(userId);
@@ -700,6 +809,7 @@ export function Profile() {
             <ProfileDisplayName userId={userId} profile={profile} />
             <ProfileStatus userId={userId} />
             <ProfilePronouns profile={profile} />
+            <ProfileTimeZone profile={profile} />
             <ProfileBiography profile={profile} />
           </SequenceCard>
         </Box>

@@ -22,6 +22,7 @@ import { AvatarPresence, PresenceBadge } from '../presence';
 import { ImageViewer } from '../image-viewer';
 import { stopPropagation } from '../../utils/keyboard';
 import { MatrixOrgBadge } from '../server-badge';
+import { UserLocalTime } from './UserLocalTime';
 import { isMatrixOrgAdministered } from '../../plugins/matrix-org-servers';
 
 type UserHeroProps = {
@@ -107,8 +108,10 @@ type UserHeroNameProps = {
   displayName?: string;
   userId: string;
   pronouns?: string;
+  /** IANA time zone of the user; shows their local time. */
+  timeZone?: string;
 };
-export function UserHeroName({ displayName, userId, pronouns }: UserHeroNameProps) {
+export function UserHeroName({ displayName, userId, pronouns, timeZone }: UserHeroNameProps) {
   const username = getMxIdLocalPart(userId);
   const server = getMxIdServer(userId);
 
@@ -139,6 +142,7 @@ export function UserHeroName({ displayName, userId, pronouns }: UserHeroNameProp
         </Text>
         {server && isMatrixOrgAdministered(server) && <MatrixOrgBadge server={server} />}
       </Box>
+      {timeZone && <UserLocalTime timeZone={timeZone} />}
     </Box>
   );
 }

@@ -1,10 +1,14 @@
 import { MatrixEvent } from 'matrix-js-sdk';
 import { PackAddress } from './PackAddress';
-import { roomPackFormatOf } from './PackFormat';
+import { isRoomPackEvent } from './PackFormat';
 import { PackImageReader } from './PackImageReader';
 import { PackImagesReader } from './PackImagesReader';
 import { PackMetaReader } from './PackMetaReader';
 import { ImageUsage, PackContent } from './types';
+
+/** A deleted pack is an event with content that has neither pack meta nor images. */
+export const isPackContentDeleted = (content: PackContent): boolean =>
+  content.pack === undefined && content.images === undefined;
 
 export class ImagePack {
   public readonly id: string;
@@ -12,9 +16,6 @@ export class ImagePack {
   public readonly deleted: boolean;
 
   public readonly address: PackAddress | undefined;
-
-  /** Whether images may override the pack's usage. */
-  public readonly perImageUsage: boolean;
 
   public readonly meta: PackMetaReader;
 
@@ -27,24 +28,21 @@ export class ImagePack {
   constructor(id: string, content: PackContent, address: PackAddress | undefined) {
     this.id = id;
 
-    this.address = address;
     // without an address this is the personal pack, which only exists as im.ponies.user_emotes
-    this.perImageUsage = address ? address.format.perImageUsage : true;
+    this.address = address;
 
-    this.deleted = content.pack === undefined && content.images === undefined;
+    this.deleted = isPackContentDeleted(content);
 
     this.meta = new PackMetaReader(content.pack ?? {});
-    this.images = new PackImagesReader(content.images ?? {}, this.perImageUsage);
+    this.images = new PackImagesReader(content.images ?? {});
   }
 
   static fromMatrixEvent(id: string, matrixEvent: MatrixEvent) {
     const roomId = matrixEvent.getRoomId();
     const stateKey = matrixEvent.getStateKey();
-    const format = roomPackFormatOf(matrixEvent.getType());
-
     const address =
-      roomId && typeof stateKey === 'string' && format
-        ? new PackAddress(roomId, stateKey, format)
+      roomId && typeof stateKey === 'string' && isRoomPackEvent(matrixEvent.getType())
+        ? new PackAddress(roomId, stateKey)
         : undefined;
 
     const content = matrixEvent.getContent<PackContent>();
@@ -62,10 +60,10 @@ export class ImagePack {
       return this.stickerMemo;
     }
 
-    const images = Array.from(this.images.collection.values()).filter((image) => {
-      const usg = image.usage ?? this.meta.usage;
-      return usg.includes(usage);
-    });
+    // usage is the pack's; the spec has no per-image override
+    const images = this.meta.usage.includes(usage)
+      ? Array.from(this.images.collection.values())
+      : [];
 
     if (usage === ImageUsage.Emoticon) {
       this.emoticonMemo = images;

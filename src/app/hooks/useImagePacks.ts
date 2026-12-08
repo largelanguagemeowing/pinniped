@@ -10,7 +10,7 @@ import {
   ImageUsage,
   isGlobalPackListEvent,
   PackAddress,
-  roomPackFormatOf,
+  isRoomPackEvent,
 } from '../plugins/custom-emoji';
 import { useMatrixClient } from './useMatrixClient';
 import { useAccountDataCallback } from './useAccountDataCallback';
@@ -56,16 +56,12 @@ export const useGlobalImagePacks = (): ImagePack[] => {
     mx,
     useCallback(
       (mEvent) => {
-        const format = roomPackFormatOf(mEvent.getType());
         const roomId = mEvent.getRoomId();
         const stateKey = mEvent.getStateKey();
-        if (format && roomId && typeof stateKey === 'string') {
+        if (isRoomPackEvent(mEvent.getType()) && roomId && typeof stateKey === 'string') {
           const global = !!globalPacks.find(
             (pack) =>
-              pack.address &&
-              pack.address.roomId === roomId &&
-              pack.address.stateKey === stateKey &&
-              pack.address.format === format
+              pack.address && pack.address.roomId === roomId && pack.address.stateKey === stateKey
           );
           if (global) {
             setGlobalPacks(getGlobalImagePacks(mx));
@@ -89,7 +85,7 @@ export const useRoomImagePack = (room: Room, address: PackAddress): ImagePack | 
       (mEvent) => {
         if (
           mEvent.getRoomId() === room.roomId &&
-          mEvent.getType() === address.format.stateEvent &&
+          isRoomPackEvent(mEvent.getType()) &&
           mEvent.getStateKey() === address.stateKey
         ) {
           forceUpdate();
@@ -114,7 +110,7 @@ export const useRoomImagePacks = (room: Room): ImagePack[] => {
     mx,
     useCallback(
       (mEvent) => {
-        if (mEvent.getRoomId() === room.roomId && roomPackFormatOf(mEvent.getType())) {
+        if (mEvent.getRoomId() === room.roomId && isRoomPackEvent(mEvent.getType())) {
           forceUpdate();
         }
       },
@@ -139,7 +135,7 @@ export const useRoomsImagePacks = (rooms: Room[]) => {
       (mEvent) => {
         if (
           rooms.find((room) => room.roomId === mEvent.getRoomId()) &&
-          roomPackFormatOf(mEvent.getType())
+          isRoomPackEvent(mEvent.getType())
         ) {
           forceUpdate();
         }

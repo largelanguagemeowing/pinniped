@@ -22,8 +22,6 @@ export enum ImageUsage {
 export type PackImage = {
   url: string;
   body?: string;
-  /** Only in formats with `perImageUsage`. */
-  usage?: ImageUsage[];
   info?: IImageInfo;
 };
 

@@ -1,14 +1,8 @@
-import React, { FormEventHandler, ReactNode, useMemo, useState } from 'react';
-import { Badge, Box, Button, Chip, Icon, Icons, Input, Text } from 'folds';
-import { UsageSwitcher, useUsageStr } from './UsageSwitcher';
+import React, { FormEventHandler, ReactNode, useMemo } from 'react';
+import { Box, Button, Chip, Icon, Icons, Input, Text } from 'folds';
 import { mxcUrlToHttp } from '../../utils/matrix';
 import * as css from './style.css';
-import {
-  ImageUsage,
-  imageUsageEqual,
-  PackImageReader,
-  toShortcode,
-} from '../../plugins/custom-emoji';
+import { PackImageReader, toShortcode } from '../../plugins/custom-emoji';
 import { useMatrixClient } from '../../hooks/useMatrixClient';
 import { SettingTile } from '../setting-tile';
 import { useObjectURL } from '../../hooks/useObjectURL';
@@ -17,7 +11,6 @@ import { createUploadAtom, TUploadAtom } from '../../state/upload';
 type ImageTileProps = {
   defaultShortcode: string;
   useAuthentication: boolean;
-  packUsage: ImageUsage[];
   image: PackImageReader;
   canEdit?: boolean;
   onEdit?: (defaultShortcode: string, image: PackImageReader) => void;
@@ -27,7 +20,6 @@ type ImageTileProps = {
 export function ImageTile({
   defaultShortcode,
   image,
-  packUsage,
   useAuthentication,
   canEdit,
   onEdit,
@@ -35,7 +27,6 @@ export function ImageTile({
   deleted,
 }: ImageTileProps) {
   const mx = useMatrixClient();
-  const getUsageStr = useUsageStr();
 
   return (
     <SettingTile
@@ -54,18 +45,7 @@ export function ImageTile({
           image.shortcode
         )
       }
-      description={
-        <Box as="span" gap="200">
-          {image.usage && getUsageStr(image.usage) !== getUsageStr(packUsage) && (
-            <Badge as="span" variant="Secondary" size="400" radii="300" outlined>
-              <Text as="span" size="L400">
-                {getUsageStr(image.usage)}
-              </Text>
-            </Badge>
-          )}
-          {image.body}
-        </Box>
-      }
+      description={image.body}
       after={
         canEdit ? (
           <Box shrink="No" alignItems="Center" gap="200">
@@ -111,8 +91,6 @@ export function ImageTileUpload({ file, children }: ImageTileUploadProps) {
 type ImageTileEditProps = {
   defaultShortcode: string;
   useAuthentication: boolean;
-  packUsage: ImageUsage[];
-  perImageUsage: boolean;
   image: PackImageReader;
   onCancel: (shortcode: string) => void;
   onSave: (shortcode: string, image: PackImageReader) => void;
@@ -120,16 +98,11 @@ type ImageTileEditProps = {
 export function ImageTileEdit({
   defaultShortcode,
   useAuthentication,
-  packUsage,
-  perImageUsage,
   image,
   onCancel,
   onSave,
 }: ImageTileEditProps) {
   const mx = useMatrixClient();
-  const defaultUsage = image.usage ?? packUsage;
-
-  const [unsavedUsage, setUnsavedUsages] = useState(defaultUsage);
 
   const handleSubmit: FormEventHandler<HTMLFormElement> = (evt) => {
     evt.preventDefault();
@@ -141,15 +114,10 @@ export function ImageTileEdit({
 
     const shortcode = toShortcode(shortcodeInput.value.trim());
     const body = bodyInput.value.trim() || undefined;
-    const usage = unsavedUsage;
 
     if (!shortcode) return;
 
-    if (
-      shortcode === image.shortcode &&
-      body === image.body &&
-      imageUsageEqual(usage, defaultUsage)
-    ) {
+    if (shortcode === image.shortcode && body === image.body) {
       onCancel(defaultShortcode);
       return;
     }
@@ -157,7 +125,6 @@ export function ImageTileEdit({
     const imageReader = new PackImageReader(shortcode, image.url, {
       info: image.info,
       body,
-      usage: imageUsageEqual(usage, packUsage) ? undefined : usage,
     });
 
     onSave(defaultShortcode, imageReader);
@@ -196,11 +163,6 @@ export function ImageTileEdit({
           />
         </Box>
         <Box gap="200">
-          {perImageUsage && (
-            <Box shrink="No" direction="Column">
-              <UsageSwitcher usage={unsavedUsage} onChange={setUnsavedUsages} canEdit />
-            </Box>
-          )}
           <Box grow="Yes" />
           <Button type="submit" variant="Success" size="300" radii="300">
             <Text size="B300">Save</Text>

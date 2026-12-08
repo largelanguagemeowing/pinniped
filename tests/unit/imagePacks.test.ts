@@ -2,12 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { MatrixClient, MatrixEvent, Room } from 'matrix-js-sdk';
 import {
   getGlobalImagePacks,
+  getRoomImagePack,
   getRoomImagePacks,
   ImagePack,
   ImageUsage,
   PackAddress,
-  PONIES_ROOM_PACK_FORMAT,
-  SPEC_ROOM_PACK_FORMAT,
   toShortcode,
   updateGlobalPackList,
 } from '../../src/app/plugins/custom-emoji';
@@ -51,44 +50,60 @@ const image = (url: string, usage?: ImageUsage[]) => ({ url, usage });
 
 describe('room image packs', () => {
   const room = fakeRoom('!r:hs', [
-    packEvent('!r:hs', 'm.room.image_pack', '', {
+    packEvent('!r:hs', 'm.room.image_pack', 'spec', {
       images: { cat: image('mxc://hs/cat') },
       pack: { display_name: 'Spec cats' },
     }),
-    packEvent('!r:hs', 'im.ponies.room_emotes', '', {
+    packEvent('!r:hs', 'im.ponies.room_emotes', 'old', {
       images: { dog: image('mxc://hs/dog') },
-      pack: { display_name: 'Ponies dogs' },
+      pack: { display_name: 'Unstable dogs' },
     }),
+    packEvent('!r:hs', 'm.room.image_pack', 'both', { pack: { display_name: 'Spec both' } }),
+    packEvent('!r:hs', 'im.ponies.room_emotes', 'both', { pack: { display_name: 'Old both' } }),
+    packEvent('!r:hs', 'm.room.image_pack', 'moved', {}),
+    packEvent('!r:hs', 'im.ponies.room_emotes', 'moved', { pack: { display_name: 'Old moved' } }),
   ]);
 
-  it('reads spec and unstable packs, each addressed in its own format', () => {
-    const packs = getRoomImagePacks(room);
-    expect(packs.map((pack) => [pack.meta.name, pack.address?.format])).toEqual([
-      ['Spec cats', SPEC_ROOM_PACK_FORMAT],
-      ['Ponies dogs', PONIES_ROOM_PACK_FORMAT],
-    ]);
+  const names = () =>
+    Object.fromEntries(
+      getRoomImagePacks(room).map((pack) => [pack.address?.stateKey, pack.meta.name])
+    );
+
+  it('reads spec packs and unstable packs side by side', () => {
+    expect(names()).toMatchObject({ spec: 'Spec cats', old: 'Unstable dogs' });
   });
 
-  it('honours per-image usage only in the unstable format', () => {
+  it('reads an unstable pack as a pack at the same address as a spec one', () => {
+    const old = getRoomImagePacks(room).find((pack) => pack.address?.stateKey === 'old');
+    expect(old?.address).toEqual(new PackAddress('!r:hs', 'old'));
+  });
+
+  it('prefers the spec event when both hold a pack under one state key', () => {
+    expect(names().both).toBe('Spec both');
+  });
+
+  it('falls back to the unstable event while the spec event is empty', () => {
+    expect(names().moved).toBe('Old moved');
+  });
+
+  it('finds a pack by its address whichever event holds it', () => {
+    expect(getRoomImagePack(room, new PackAddress('!r:hs', 'old'))?.meta.name).toBe(
+      'Unstable dogs'
+    );
+    expect(getRoomImagePack(room, new PackAddress('!r:hs', 'none'))).toBeUndefined();
+  });
+
+  it('uses the usage of the pack for every image', () => {
     const content = {
-      images: { sticky: image('mxc://hs/s', [ImageUsage.Sticker]) },
+      images: { sticky: { url: 'mxc://hs/s', usage: [ImageUsage.Sticker] } },
       pack: { usage: [ImageUsage.Emoticon] },
     };
-    const spec = ImagePack.fromMatrixEvent(
-      'a',
-      packEvent('!r:hs', 'm.room.image_pack', 'x', content)
-    );
-    const ponies = ImagePack.fromMatrixEvent(
-      'b',
-      packEvent('!r:hs', 'im.ponies.room_emotes', 'x', content)
-    );
-
-    expect(spec.getImages(ImageUsage.Emoticon).map((img) => img.shortcode)).toEqual(['sticky']);
-    expect(spec.getImages(ImageUsage.Sticker)).toEqual([]);
-    expect(spec.images.collection.get('sticky')?.content.usage).toBeUndefined();
-
-    expect(ponies.getImages(ImageUsage.Sticker).map((img) => img.shortcode)).toEqual(['sticky']);
-    expect(ponies.getImages(ImageUsage.Emoticon)).toEqual([]);
+    ['m.room.image_pack', 'im.ponies.room_emotes'].forEach((type) => {
+      const pack = ImagePack.fromMatrixEvent('a', packEvent('!r:hs', type, 'x', content));
+      expect(pack.getImages(ImageUsage.Emoticon).map((img) => img.shortcode)).toEqual(['sticky']);
+      expect(pack.getImages(ImageUsage.Sticker)).toEqual([]);
+      expect(pack.images.collection.get('sticky')?.content).not.toHaveProperty('usage');
+    });
   });
 });
 
@@ -96,6 +111,7 @@ describe('global image packs', () => {
   const room = fakeRoom('!r:hs', [
     packEvent('!r:hs', 'm.room.image_pack', 'shared', { images: { a: image('mxc://hs/a') } }),
     packEvent('!r:hs', 'im.ponies.room_emotes', 'shared', { images: { b: image('mxc://hs/b') } }),
+    packEvent('!r:hs', 'im.ponies.room_emotes', 'old', { images: { d: image('mxc://hs/d') } }),
     packEvent('!r:hs', 'm.room.image_pack', '__proto__', { images: { c: image('mxc://hs/c') } }),
   ]);
 
@@ -104,13 +120,22 @@ describe('global image packs', () => {
       Array.from(pack.images.collection.keys())
     );
 
-  it('resolves each list against its own pack type', () => {
+  it('resolves each listed pack to its spec event', () => {
     expect(
       globalShortcodes({ 'm.image_pack.rooms': { rooms: { '!r:hs': { shared: {} } } } })
     ).toEqual(['a']);
+  });
+
+  it('resolves a listed pack that only exists as an unstable event', () => {
+    expect(globalShortcodes({ 'm.image_pack.rooms': { rooms: { '!r:hs': { old: {} } } } })).toEqual(
+      ['d']
+    );
+  });
+
+  it('ignores the unstable list', () => {
     expect(
       globalShortcodes({ 'im.ponies.emote_rooms': { rooms: { '!r:hs': { shared: {} } } } })
-    ).toEqual(['b']);
+    ).toEqual([]);
   });
 
   it('skips unknown rooms and malformed lists', () => {
@@ -127,8 +152,7 @@ describe('global image packs', () => {
 });
 
 describe('updateGlobalPackList', () => {
-  const at = (roomId: string, stateKey: string) =>
-    new PackAddress(roomId, stateKey, SPEC_ROOM_PACK_FORMAT);
+  const at = (roomId: string, stateKey: string) => new PackAddress(roomId, stateKey);
 
   it('adds packs and keeps the reserved per-pack objects', () => {
     const content = { rooms: { '!a:hs': { one: { future: 1 } } } };
