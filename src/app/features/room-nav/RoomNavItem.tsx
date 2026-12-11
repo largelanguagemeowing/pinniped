@@ -58,6 +58,7 @@ import { useOpenUserRoomProfile } from '../../state/hooks/userRoomProfile';
 import { useSetting } from '../../state/hooks/settings';
 import { settingsAtom } from '../../state/settings';
 import { useOpenRoomSettings } from '../../state/hooks/roomSettings';
+import { ArchiveDirectMenuItem } from '../direct-archive';
 import { useSpaceOptionally } from '../../hooks/useSpace';
 import {
   getRoomNotificationModeIcon,
@@ -181,6 +182,7 @@ const RoomNavItemMenu = forwardRef<HTMLDivElement, RoomNavItemMenuProps>(
               </MenuItem>
             )}
           </RoomNotificationModeSwitcher>
+          <ArchiveDirectMenuItem roomId={room.roomId} requestClose={requestClose} />
         </Box>
         <Line variant="Surface" size="300" />
         <Box direction="Column" gap="100" style={{ padding: config.space.S100 }}>

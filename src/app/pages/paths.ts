@@ -22,6 +22,7 @@ export const RESET_PASSWORD_PATH = '/reset-password/:server?/';
 export const _CREATE_PATH = 'create/';
 export const _JOIN_PATH = 'join/';
 export const _INVITES_PATH = 'invites/';
+export const _ARCHIVED_PATH = 'archived/';
 export const _LOBBY_PATH = 'lobby/';
 /**
  * array of rooms and senders mxId assigned
@@ -47,6 +48,7 @@ export const HOME_PATH = '/home/';
 export const HOME_CREATE_PATH = `/home/${_CREATE_PATH}`;
 export const HOME_JOIN_PATH = `/home/${_JOIN_PATH}`;
 export const HOME_INVITES_PATH = `/home/${_INVITES_PATH}`;
+export const HOME_ARCHIVED_PATH = `/home/${_ARCHIVED_PATH}`;
 export const HOME_SEARCH_PATH = `/home/${_SEARCH_PATH}`;
 export const HOME_ROOM_PATH = `/home/${_ROOM_PATH}`;
 

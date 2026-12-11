@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   navigate: vi.fn(),
   invites: [] as string[],
   directs: new Set<string>(),
+  archived: new Set<string>(),
   parents: new Map(),
   unread: new Map(),
   mx: undefined as unknown,
@@ -26,7 +27,7 @@ vi.mock('jotai', async (importOriginal) => {
     ...actual,
     useAtomValue: (atomOrKey: unknown) =>
       typeof atomOrKey === 'string'
-        ? state[atomOrKey as 'invites' | 'directs' | 'parents' | 'unread']
+        ? state[atomOrKey as 'invites' | 'directs' | 'archived' | 'parents' | 'unread']
         : actual.useAtomValue(atomOrKey as never),
     useAtom: (atomOrKey: unknown) =>
       typeof atomOrKey === 'string'
@@ -38,6 +39,7 @@ vi.mock('../../src/app/state/room/roomToUnread', () => ({ roomToUnreadAtom: 'unr
 vi.mock('../../src/app/state/room-list/inviteList', () => ({ allInvitesAtom: 'invites' }));
 vi.mock('../../src/app/state/room/roomToParents', () => ({ roomToParentsAtom: 'parents' }));
 vi.mock('../../src/app/state/mDirectList', () => ({ mDirectAtom: 'directs' }));
+vi.mock('../../src/app/state/archivedDirects', () => ({ archivedDirectsAtom: 'archived' }));
 vi.mock('../../src/app/state/settings', () => ({
   settingsAtom: 'settings',
   // The real module reads localStorage at import time, which the node test
@@ -125,6 +127,7 @@ beforeEach(() => {
   DesktopNotification.instances = [];
   state.invites = [];
   state.directs.clear();
+  state.archived = new Set();
   state.unread = new Map();
   state.pushActions = { notify: true, tweaks: { sound: 'default' } };
   client = new EventEmitter();
@@ -342,6 +345,48 @@ describe('message delivery independent of room counters', () => {
     });
     expect(DesktopNotification.instances).toHaveLength(1);
     expect(DesktopNotification.instances[0].options.body).toBe('Sent an image');
+  });
+});
+
+describe('archived DMs', () => {
+  const roomId = '!dm:example.org';
+  const room = {
+    roomId,
+    name: 'Alice',
+    isSpaceRoom: () => false,
+    getMember: () => ({ rawDisplayName: 'Alice', getMxcAvatarUrl: () => undefined }),
+    getMxcAvatarUrl: () => undefined,
+    hasUserReadEvent: () => false,
+  };
+  const deliver = (id: string, mentions?: string[]) =>
+    act(() => {
+      const event = new MatrixEvent({
+        event_id: id,
+        room_id: roomId,
+        sender: '@alice:example.org',
+        type: 'm.room.message',
+        content: {
+          msgtype: 'm.text',
+          body: 'Hello',
+          ...(mentions ? { 'm.mentions': { user_ids: mentions } } : {}),
+        },
+      });
+      client.emit(RoomEvent.Timeline, event, room, false, false, { liveEvent: true });
+    });
+
+  it('stay silent, mentions included, and notify again once unarchived', () => {
+    state.directs.add(roomId);
+    state.archived.add(roomId);
+    state.pushActions = { notify: true, tweaks: { sound: 'default', highlight: true } as never };
+    mount();
+    deliver('$archived');
+    deliver('$mention', ['@me:example.org']);
+    expect(DesktopNotification.instances).toHaveLength(0);
+
+    state.archived = new Set();
+    act(() => renderer?.update(<ClientNonUIFeatures>{null}</ClientNonUIFeatures>));
+    deliver('$unarchived');
+    expect(DesktopNotification.instances.map((n) => n.title)).toEqual(['Alice']);
   });
 });
 

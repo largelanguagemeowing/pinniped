@@ -1,5 +1,6 @@
 import { useMatch } from 'react-router-dom';
 import {
+  getHomeArchivedPath,
   getHomeCreatePath,
   getHomeInvitesPath,
   getHomeJoinPath,
@@ -50,6 +51,16 @@ export const useHomeSearchSelected = (): boolean => {
 export const useHomeInvitesSelected = (): boolean => {
   const match = useMatch({
     path: getHomeInvitesPath(),
+    caseSensitive: true,
+    end: false,
+  });
+
+  return !!match;
+};
+
+export const useHomeArchivedSelected = (): boolean => {
+  const match = useMatch({
+    path: getHomeArchivedPath(),
     caseSensitive: true,
     end: false,
   });

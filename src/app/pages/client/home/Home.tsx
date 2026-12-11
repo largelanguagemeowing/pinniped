@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Avatar,
@@ -14,6 +14,7 @@ import {
   config,
 } from 'folds';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { useAtomValue } from 'jotai';
 import * as css from './Home.css';
 import {
   NavCategory,
@@ -51,6 +52,8 @@ import {
   getRoomNotificationMode,
   useRoomsNotificationPreferencesContext,
 } from '../../../hooks/useRoomsNotificationPreferences';
+import { archivedDirectsAtom } from '../../../state/archivedDirects';
+import { ArchivedNavItem } from '../../../features/direct-archive';
 
 type HomeHeaderProps = {
   /** The DM filter text. Undefined when there are no DMs to filter, which shows the title instead. */
@@ -112,6 +115,7 @@ function HomeLinks() {
         </NavLink>
       </NavItem>
       <InvitesNavItem to={getHomeInvitesPath()} selected={invitesSelected} />
+      <ArchivedNavItem />
     </NavCategory>
   );
 }
@@ -160,6 +164,11 @@ export function Home() {
   useNavToActivePathMapper('home');
   const scrollRef = useRef<HTMLDivElement>(null);
   const directs = useDirectRooms();
+  const archivedDirects = useAtomValue(archivedDirectsAtom);
+  const listedDirects = useMemo(
+    () => directs.filter((roomId) => !archivedDirects.has(roomId)),
+    [directs, archivedDirects]
+  );
   const notificationPreferences = useRoomsNotificationPreferencesContext();
   const navigate = useNavigate();
 
@@ -168,7 +177,7 @@ export function Home() {
   const noRoomToDisplay = directs.length === 0;
 
   const [dmFilter, setDmFilter] = useState('');
-  const activeDirects = useRoomsByActivity(mx, directs);
+  const activeDirects = useRoomsByActivity(mx, listedDirects);
   const sortedDirects = useRoomsFilteredByName(mx, activeDirects, dmFilter);
 
   const [directList, setDirectList] = useState<HTMLDivElement | null>(null);
@@ -259,7 +268,7 @@ export function Home() {
                   );
                 })}
               </div>
-              {sortedDirects.length === 0 && <HomeNoMatches />}
+              {dmFilter.trim() !== '' && sortedDirects.length === 0 && <HomeNoMatches />}
             </NavCategory>
           )}
         </Box>

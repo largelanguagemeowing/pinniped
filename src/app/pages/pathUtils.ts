@@ -8,6 +8,7 @@ import {
   EXPLORE_SERVER_PATH,
   HOME_CREATE_PATH,
   HOME_INVITES_PATH,
+  HOME_ARCHIVED_PATH,
   HOME_JOIN_PATH,
   HOME_PATH,
   HOME_ROOM_PATH,
@@ -96,6 +97,7 @@ export const getHomePath = (): string => HOME_PATH;
 export const getHomeCreatePath = (): string => HOME_CREATE_PATH;
 export const getHomeJoinPath = (): string => HOME_JOIN_PATH;
 export const getHomeInvitesPath = (): string => HOME_INVITES_PATH;
+export const getHomeArchivedPath = (): string => HOME_ARCHIVED_PATH;
 export const getHomeSearchPath = (): string => HOME_SEARCH_PATH;
 export const getHomeRoomPath = (roomIdOrAlias: string, eventId?: string): string => {
   const params = {

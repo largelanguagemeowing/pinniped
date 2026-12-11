@@ -36,6 +36,7 @@ import { migrateLegacyAccountData } from '../../state/accountDataMigration';
 import { migrateGifFavorites } from '../../state/gifFavorites';
 import { roomToParentsAtom } from '../../state/room/roomToParents';
 import { mDirectAtom } from '../../state/mDirectList';
+import { archivedDirectsAtom } from '../../state/archivedDirects';
 import { useSpaceAutoJoinGlobal } from '../../hooks/useSpaceAutoJoinGlobal';
 import { useNotificationDefaultsSync } from '../../hooks/useNotificationDefaultsSync';
 import { useRoomNavShortcuts } from '../../hooks/useRoomNavShortcuts';
@@ -223,6 +224,7 @@ function MessageNotifications() {
   const useAuthentication = useMediaAuthentication();
   const roomToParents = useAtomValue(roomToParentsAtom);
   const mDirects = useAtomValue(mDirectAtom);
+  const archivedDirects = useAtomValue(archivedDirectsAtom);
   const [showNotifications] = useSetting(settingsAtom, 'showNotifications');
   const [notificationSound] = useSetting(settingsAtom, 'isNotificationSounds');
   const messageSound = useSoundToggle('message');
@@ -282,6 +284,7 @@ function MessageNotifications() {
       if (
         room.isSpaceRoom() ||
         !isNotificationEvent(mEvent) ||
+        archivedDirects.has(room.roomId) ||
         getNotificationType(mx, room.roomId) === NotificationType.Mute
       ) {
         return;
@@ -384,6 +387,7 @@ function MessageNotifications() {
     useAuthentication,
     roomToParents,
     mDirects,
+    archivedDirects,
   ]);
 
   return (

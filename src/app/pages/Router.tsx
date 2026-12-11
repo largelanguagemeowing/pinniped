@@ -23,6 +23,7 @@ import {
   _CREATE_PATH,
   _FEATURED_PATH,
   _INVITES_PATH,
+  _ARCHIVED_PATH,
   _JOIN_PATH,
   _LOBBY_PATH,
   _NOTIFICATIONS_PATH,
@@ -50,6 +51,7 @@ import { Notifications, Inbox, Invites } from './client/inbox';
 import { setAfterLoginRedirectPath } from './afterLoginRedirectPath';
 import { Room } from '../features/room';
 import { Lobby } from '../features/lobby';
+import { ArchivedDirectsPage } from '../features/direct-archive';
 import { WelcomePage } from './client/WelcomePage';
 import { SidebarNav } from './client/SidebarNav';
 import { PageRoot } from '../components/page';
@@ -175,6 +177,7 @@ export const createRouter = (clientConfig: ClientConfig, screenSize: ScreenSize)
           <Route path={_JOIN_PATH} element={<p>join</p>} />
           <Route path={_SEARCH_PATH} element={<HomeSearch />} />
           <Route path={_INVITES_PATH} element={<Invites />} />
+          <Route path={_ARCHIVED_PATH} element={<ArchivedDirectsPage />} />
           <Route
             path={_ROOM_PATH}
             errorElement={<RouteError />}

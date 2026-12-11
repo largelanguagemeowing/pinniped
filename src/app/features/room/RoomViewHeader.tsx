@@ -91,6 +91,7 @@ import { useCallStart, useCallStartPreferences } from '../../hooks/useActiveCall
 import { useCall } from '../../hooks/useCall';
 import { useLivekitSupport } from '../../hooks/useLivekitSupport';
 import { webRTCSupported } from '../../utils/rtc';
+import { ArchiveDirectMenuItem } from '../direct-archive';
 
 type RoomMenuProps = {
   room: Room;
@@ -180,6 +181,7 @@ const RoomMenu = forwardRef<HTMLDivElement, RoomMenuProps>(({ room, requestClose
             </MenuItem>
           )}
         </RoomNotificationModeSwitcher>
+        <ArchiveDirectMenuItem roomId={room.roomId} requestClose={requestClose} />
       </Box>
       <Line variant="Surface" size="300" />
       <Box direction="Column" gap="100" style={{ padding: config.space.S100 }}>

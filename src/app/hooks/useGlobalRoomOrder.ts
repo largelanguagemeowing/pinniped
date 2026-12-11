@@ -4,6 +4,7 @@ import { Room } from 'matrix-js-sdk';
 import { useMatrixClient } from './useMatrixClient';
 import { allRoomsAtom } from '../state/room-list/roomList';
 import { mDirectAtom } from '../state/mDirectList';
+import { archivedDirectsAtom } from '../state/archivedDirects';
 import { roomToParentsAtom } from '../state/room/roomToParents';
 import { useDirects, useOrphanRooms, useOrphanSpaces } from '../state/hooks/roomList';
 import { useSidebarItems } from './useSidebarItems';
@@ -19,6 +20,7 @@ const neverSortByActivity = () => false;
  * Returns a getter for every joined room laid out in sidebar reading order:
  * direct messages, then orphan rooms, then each sidebar space's joined
  * hierarchy. Rooms reachable through several spaces keep their first position.
+ * Archived DMs are left out: they are listed on a page of their own.
  *
  * The list is built on call rather than on render because the hierarchy walk is
  * only needed when the user actually jumps between rooms.
@@ -29,6 +31,7 @@ export const useGlobalRoomOrder = (): (() => string[]) => {
   const roomToParents = useAtomValue(roomToParentsAtom);
   const allRooms = useAtomValue(allRoomsAtom);
   const directs = useDirects(mx, allRoomsAtom, mDirects);
+  const archivedDirects = useAtomValue(archivedDirectsAtom);
   const orphanRooms = useOrphanRooms(mx, allRoomsAtom, mDirects, roomToParents);
   const orphanSpaces = useOrphanSpaces(mx, allRoomsAtom, roomToParents);
   const [sidebarItems] = useSidebarItems(orphanSpaces);
@@ -50,7 +53,10 @@ export const useGlobalRoomOrder = (): (() => string[]) => {
       ordered.push(roomId);
     };
 
-    Array.from(directs).sort(factoryRoomIdByActivity(mx)).forEach(push);
+    Array.from(directs)
+      .filter((roomId) => !archivedDirects.has(roomId))
+      .sort(factoryRoomIdByActivity(mx))
+      .forEach(push);
     Array.from(orphanRooms).sort(factoryRoomIdByAtoZ(mx)).forEach(push);
 
     const customOrders = roomOrderContent.orders ?? {};
@@ -72,10 +78,21 @@ export const useGlobalRoomOrder = (): (() => string[]) => {
     // spaces can form cycles without an orphan root, so nothing guarantees the
     // walk above reached every joined room
     allRooms
-      .filter((roomId) => !seen.has(roomId) && isRoom(mx.getRoom(roomId)))
+      .filter(
+        (roomId) => !seen.has(roomId) && !archivedDirects.has(roomId) && isRoom(mx.getRoom(roomId))
+      )
       .sort(factoryRoomIdByActivity(mx))
       .forEach(push);
 
     return ordered;
-  }, [mx, allRooms, directs, orphanRooms, sidebarItems, roomOrderContent, getRoom]);
+  }, [
+    mx,
+    allRooms,
+    directs,
+    archivedDirects,
+    orphanRooms,
+    sidebarItems,
+    roomOrderContent,
+    getRoom,
+  ]);
 };

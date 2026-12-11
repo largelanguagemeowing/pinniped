@@ -3,19 +3,43 @@ import React from 'react';
 import { act, create, ReactTestInstance } from 'react-test-renderer';
 import { Provider as JotaiProvider, createStore } from 'jotai';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MatrixClient } from 'matrix-js-sdk';
 import { Home } from '../../src/app/pages/client/home/Home';
 import { ScreenSize, ScreenSizeProvider } from '../../src/app/hooks/useScreenSize';
 import { MatrixClientProvider } from '../../src/app/hooks/useMatrixClient';
 import { getHomeInvitesPath } from '../../src/app/pages/pathUtils';
+import { archivedRoomsAtom } from '../../src/app/state/archivedDirects';
+import { mDirectAtom } from '../../src/app/state/mDirectList';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const state = vi.hoisted(() => ({ directs: [] as string[] }));
+const state = vi.hoisted(() => ({ directs: [] as string[], archived: [] as string[] }));
 
 vi.mock('../../src/app/pages/client/direct/useDirectRooms', () => ({
   useDirectRooms: () => state.directs,
+}));
+// the test renderer has no layout, so the real virtualizer would show no rows
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({
+    count,
+    getItemKey,
+  }: {
+    count: number;
+    getItemKey: (index: number) => string | number;
+  }) => ({
+    getTotalSize: () => count * 32,
+    getVirtualItems: () =>
+      Array.from({ length: count }, (_, index) => ({
+        index,
+        key: getItemKey(index),
+        start: index * 32,
+        end: (index + 1) * 32,
+        size: 32,
+        lane: 0,
+      })),
+    measureElement: () => {},
+  }),
 }));
 vi.mock('../../src/app/hooks/useNavToActivePathMapper', () => ({
   useNavToActivePathMapper: () => {},
@@ -53,16 +77,29 @@ vi.mock('../../src/app/pages/client/inbox/Inbox', () => ({
 vi.mock('../../src/app/features/screenshare-picker/styles.css', styles);
 vi.mock('../../src/app/features/call/styles.css', styles);
 vi.mock('../../src/app/styles/ContainerColor.css', styles);
-vi.mock('../../src/app/features/room-nav', () => ({ RoomNavItem: () => null }));
+vi.mock('../../src/app/features/room-nav', () => ({
+  RoomNavItem: ({ room }: { room: { roomId: string } }) => <span data-dm={room.roomId} />,
+}));
+vi.mock('../../src/app/features/direct-archive', () => ({
+  ArchivedNavItem: () => <a href="/home/archived/">Archived</a>,
+}));
 
 const mx = {
-  getRoom: (roomId: string) => ({ roomId, name: roomId, getLastActiveTimestamp: () => 0 }),
+  getRoom: (roomId: string) => ({
+    roomId,
+    name: roomId,
+    getLastActiveTimestamp: () => 0,
+    getCanonicalAlias: () => null,
+    getLiveTimeline: () => ({ getState: () => undefined }),
+  }),
   on: () => {},
   removeListener: () => {},
 } as unknown as MatrixClient;
 
 function mount() {
   const store = createStore();
+  store.set(mDirectAtom, { type: 'INITIALIZE', rooms: new Set(state.directs) });
+  store.set(archivedRoomsAtom, new Set(state.archived));
   let renderer!: ReturnType<typeof create>;
   act(() => {
     renderer = create(
@@ -83,7 +120,16 @@ function mount() {
 const links = (renderer: ReturnType<typeof create>): ReactTestInstance[] =>
   renderer.root.findAll((node) => typeof node.type === 'string' && node.type === 'a');
 
+const listed = (renderer: ReturnType<typeof create>): string[] =>
+  renderer.root
+    .findAll((node) => node.type === 'span' && node.props['data-dm'])
+    .map((node) => node.props['data-dm']);
+
 describe('Home', () => {
+  beforeEach(() => {
+    state.archived = [];
+  });
+
   it('keeps the invites link in reach for an account without direct messages', () => {
     state.directs = [];
     const renderer = mount();
@@ -103,5 +149,25 @@ describe('Home', () => {
 
     act(() => filter.props.onChange({ target: { value: 'alice' } }));
     expect(noMatchShown()).toBe(false);
+  });
+
+  it('lists only the DMs that are not archived, with the Archived link after Invites', () => {
+    state.directs = ['!alice:example.org', '!bob:example.org'];
+    state.archived = ['!bob:example.org'];
+    const renderer = mount();
+    expect(listed(renderer)).toEqual(['!alice:example.org']);
+    expect(links(renderer).map((a) => a.props.href)).toEqual([
+      '/home/',
+      getHomeInvitesPath(),
+      '/home/archived/',
+    ]);
+  });
+
+  it('says nothing matches only for a filter, not when every DM is archived', () => {
+    state.directs = ['!alice:example.org'];
+    state.archived = ['!alice:example.org'];
+    const renderer = mount();
+    expect(listed(renderer)).toEqual([]);
+    expect(JSON.stringify(renderer.toJSON())).not.toContain('No conversations match');
   });
 });

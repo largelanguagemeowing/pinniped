@@ -28,6 +28,7 @@ import { getCanonicalAliasOrRoomId, guessDmRoomUserId } from '../../../utils/mat
 import { getDirectRoomAvatarUrl, getRoomName } from '../../../utils/room';
 import { nameInitials } from '../../../utils/common';
 import { factoryRoomIdByActivity } from '../../../utils/sort';
+import { ArchiveDirectMenuItem } from '../../../features/direct-archive';
 
 type DirectRoomMenuProps = {
   room: Room;
@@ -56,6 +57,7 @@ const DirectRoomMenu = forwardRef<HTMLDivElement, DirectRoomMenuProps>(
               Mark as Read
             </Text>
           </MenuItem>
+          <ArchiveDirectMenuItem roomId={room.roomId} requestClose={requestClose} />
         </Box>
       </Menu>
     );
