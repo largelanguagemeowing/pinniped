@@ -4,11 +4,11 @@
 // getDisplayMedia() cannot capture system audio on Linux, so the call
 // opens this virtual microphone and publishes it as the share's audio track.
 //
-// The helper (electron/helper/src/screenshare.rs) does the PipeWire work. The
+// The helper (crates/helper/src/linux/screenshare.rs) does the PipeWire work. The
 // device and its links belong to the helper's PipeWire connection, so they
 // disappear when the helper exits, which it does when Pinniped does.
 //
-// Windows has no virtual microphone without a driver, so the helper (electron/helper/src/windows)
+// Windows has no virtual microphone without a driver, so the helper (crates/helper/src/windows)
 // captures the audio itself: the applications that play on the output device, minus Pinniped's
 // own process tree. It arrives here as PCM chunks (`pcm` events: 16-bit stereo 48 kHz), which
 // main.cjs forwards to the page and the page to the call.

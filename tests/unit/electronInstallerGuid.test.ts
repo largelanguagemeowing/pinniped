@@ -11,7 +11,7 @@ describe('Windows installer registry key', () => {
       readFileSync('electron/electron-builder.yml', 'utf8')
     )?.[1];
     const guid = /UNINSTALL_GUID: &str = "([^"]+)"/.exec(
-      readFileSync('electron/installer/src/config.rs', 'utf8')
+      readFileSync('crates/installer/src/config.rs', 'utf8')
     )?.[1];
     expect(appId).toBeTruthy();
     expect(guid).toBe(UUID.v5(appId as string, NSIS_NS));

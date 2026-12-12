@@ -11,7 +11,7 @@ build format=`scripts/fork/electron/linux-package.sh format`:
     # Rejects an unknown format before the long build.
     scripts/fork/electron/linux-package.sh path {{format}} >/dev/null
     npm run build
-    cargo build --release --manifest-path electron/helper/Cargo.toml
+    cargo build --release --manifest-path crates/helper/Cargo.toml
     npx electron-builder --config electron/electron-builder.yml --linux dir $(node scripts/fork/electron/electron-dist.mjs)
     # electron-builder writes files as 777; ship them as 755/644 instead.
     chmod -R go-w electron/out/linux-unpacked
@@ -35,15 +35,15 @@ sync:
     npx asar pack "$stage/app" "$stage/app.asar" --unpack "**/icon.png"
     sudo rsync -a "$stage/app.asar" /opt/Pinniped/resources/app.asar
     sudo rsync -a --delete "$stage/app.asar.unpacked/" /opt/Pinniped/resources/app.asar.unpacked/
-    cargo build --release --manifest-path electron/helper/Cargo.toml
-    sudo install -m 755 electron/helper/target/release/pinniped-helper /opt/Pinniped/resources/pinniped-helper
+    cargo build --release --manifest-path crates/helper/Cargo.toml
+    sudo install -m 755 crates/helper/target/release/pinniped-helper /opt/Pinniped/resources/pinniped-helper
 
 # Desktop dev with HMR: vite dev server + an electron window loading it.
 dev-electron:
     #!/usr/bin/env bash
     set -euo pipefail
     # The helper runs hotkeys, autostart and screen share audio; dev uses the cargo build output.
-    cargo build --release --manifest-path electron/helper/Cargo.toml
+    cargo build --release --manifest-path crates/helper/Cargo.toml
     PINNIPED_DEV_PORT={{dev_port}} npx vite --strictPort &
     watcher=$!
     trap 'kill $watcher 2>/dev/null || true' EXIT

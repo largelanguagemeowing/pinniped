@@ -42,7 +42,7 @@ function startUpdater({ log, onReady, onStatus }) {
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
   // Delta downloads need a .blockmap, which only electron-builder's NSIS target makes; the
-  // Rust installer (electron/installer) is downloaded whole.
+  // Rust installer (crates/installer) is downloaded whole.
   autoUpdater.disableDifferentialDownload = true;
   autoUpdater.logger = {
     info: (m) => log(`updater: ${m}`),

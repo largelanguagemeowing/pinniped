@@ -1,4 +1,4 @@
-// Client for electron/helper (pinniped-helper), the Rust process that does the desktop work
+// Client for crates/helper (pinniped-helper), the Rust process that does the desktop work
 // Electron cannot: on Linux the global shortcuts and autostart portals and the PipeWire device
 // for screen share audio, on Windows the per-application capture of screen share audio. The
 // helper speaks one JSON object per line on stdio.
@@ -18,7 +18,7 @@ const helperPath = () => {
   if (app.isPackaged) return packaged;
   // Relative to this file, not to app.getAppPath(): started as `electron electron/main.cjs` the
   // app path is the electron/ folder, not the repository root.
-  return path.join(__dirname, 'helper', 'target', 'release', BINARY);
+  return path.join(__dirname, '..', 'crates', 'helper', 'target', 'release', BINARY);
 };
 
 class Helper extends EventEmitter {

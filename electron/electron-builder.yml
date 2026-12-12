@@ -42,9 +42,9 @@ npmRebuild: false
 
 linux:
   # Desktop helper (global shortcuts, autostart, screen share audio); built by
-  # `cargo build --release` in electron/helper.
+  # `cargo build --release` in crates/helper.
   extraResources:
-    - from: electron/helper/target/release/pinniped-helper
+    - from: crates/helper/target/release/pinniped-helper
       to: pinniped-helper
   # ties the running window (WM_CLASS / app id) to club.stablecat.pinniped.desktop so
   # taskbars show this icon instead of a generic one
@@ -86,14 +86,14 @@ dmg:
 
 win:
   # electron-builder only packages the unpacked app here; the installer is our own Rust one
-  # (electron/installer), put together by scripts/fork/electron/build-windows-installer.mjs.
+  # (crates/installer), put together by scripts/fork/electron/build-windows-installer.mjs.
   # Its NSIS stub has no relocation table and crashes under Windows' Mandatory ASLR.
   target:
     - dir
   # Desktop helper (per-application screen share audio); built by
-  # `cargo build --release` in electron/helper.
+  # `cargo build --release` in crates/helper.
   extraResources:
-    - from: electron/helper/target/release/pinniped-helper.exe
+    - from: crates/helper/target/release/pinniped-helper.exe
       to: pinniped-helper.exe
   icon: electron/build/icon.png
 

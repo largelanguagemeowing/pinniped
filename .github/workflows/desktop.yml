@@ -75,12 +75,12 @@ jobs:
       # Per-application screen share audio (electron-builder extraResources).
       - name: Build the desktop helper
         if: matrix.name == 'windows'
-        run: cargo build --release --manifest-path electron/helper/Cargo.toml
+        run: cargo build --release --manifest-path crates/helper/Cargo.toml
       # Windows: electron-builder packages the unpacked app, then the Rust installer
-      # (electron/installer) wraps it and writes latest.yml.
+      # (crates/installer) wraps it and writes latest.yml.
       - name: Test the installer
         if: matrix.name == 'windows'
-        working-directory: electron/installer
+        working-directory: crates/installer
         run: cargo test --release
       - name: Package (windows)
         if: matrix.name == 'windows'
@@ -128,7 +128,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       # Portals and screen share audio; shipped by electron-builder (extraResources) and nfpm.
       - name: Build the desktop helper
-        run: cargo build --release --manifest-path electron/helper/Cargo.toml
+        run: cargo build --release --manifest-path crates/helper/Cargo.toml
       # The RPM and Arch package are made with nfpm below, not electron-builder
       # (see electron/linux/nfpm.yaml).
       - name: Package

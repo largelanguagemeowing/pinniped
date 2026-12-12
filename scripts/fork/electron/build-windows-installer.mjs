@@ -1,5 +1,5 @@
 // Builds the Windows installer: electron-builder packages the unpacked app (`--win dir`), then
-// the Rust installer (electron/installer) wraps it into Pinniped-Setup-<version>-x64.exe and we
+// the Rust installer (crates/installer) wraps it into Pinniped-Setup-<version>-x64.exe and we
 // write latest.yml, which the installed app's updater (electron-updater) reads from the
 // GitHub release. electron-builder's own NSIS target is not used: its installer stub is built
 // without relocation info and crashes under Windows' Mandatory ASLR (see AGENTS.md).
@@ -26,7 +26,7 @@ if (process.platform !== 'win32') {
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const outDir = join(root, 'electron', 'out');
 const unpacked = join(outDir, 'win-unpacked');
-const installerDir = join(root, 'electron', 'installer');
+const installerDir = join(root, 'crates', 'installer');
 const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 
 const args = process.argv.slice(2);

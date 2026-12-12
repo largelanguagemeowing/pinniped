@@ -180,6 +180,15 @@ podman rm "$ctr"
 
 A successful deploy: both pods run `$REF`, the live hash changed from the previous deploy, and live == pushed image. The build runs inside the container (no local `dist/` is produced), and a local `npm run build` yields a different hash than the container build (different Node version), so do not use a local build to verify the deployed bundle. Compare against the pushed image's `index.html`.
 
+## Rust crates
+
+Rust code lives in `crates/`, one directory per crate:
+
+- `crates/helper` (`pinniped-helper`): the process the desktop app starts for what Electron cannot do, i.e. global shortcuts, autostart and screen share audio on Linux, per-application screen share audio on Windows. `electron/helper.cjs` is its client.
+- `crates/installer` (`pinniped-installer`): the Windows installer and the tool that packs the app into it (see "Windows installer and auto-update").
+
+Each is a package of its own with its own `Cargo.lock` and `target/` instead of a member of a Cargo workspace, so the installer's release profile and static C runtime (its `.cargo/config.toml`) apply to it alone.
+
 ## Desktop builds
 
 `.github/workflows/desktop.yml` builds the Electron app on Linux (AppImage, rpm, Arch package, flatpak; in a privileged Fedora 45 container, so its build tools come from dnf rather than the runner's slow apt mirrors), Windows (Rust installer, see below) and macOS (dmg) from `electron/electron-builder.yml`, uploads the installers as workflow artifacts, and attaches them to a GitHub release on `v*` tags (the rpm and Arch package are made with nfpm from electron-builder's unpacked build: `electron/linux/nfpm.yaml`). `just install` builds and installs that rpm, or on Arch Linux a pacman package from the same config (`scripts/fork/electron/linux-package.sh`). The app ID is `club.stablecat.pinniped`; the flatpak pins the 25.08 runtime and base app (electron-builder defaults to the EOL 20.08, which Flathub rejects). Flathub's AI policy forbids AI-written manifests and AI-opened submission PRs, so a human writes and submits those.
@@ -195,7 +204,7 @@ close the window, which leaves the call first. File → Quit (Linux and Windows)
 
 ### Windows installer and auto-update
 
-The Windows build is a per-user, one-click installer written in Rust (`electron/installer`,
+The Windows build is a per-user, one-click installer written in Rust (`crates/installer`,
 crate `pinniped-installer`), not electron-builder's NSIS target: that target's stub is linked
 without a relocation table, so it crashes with `0xc0000374` (heap corruption) on any machine
 that enforces Mandatory ASLR ("Force randomization for images", turned on by some Windows
@@ -208,7 +217,7 @@ electron-builder with `--win dir` (just `win-unpacked`), writes `resources/app-u
 stub with `pinniped-pack` (pure-Rust LZMA2 in independent 64 MB chunks, so it packs and unpacks
 on several threads; a self-extracting `[stub][payload][trailer]` file, see `src/payload.rs`;
 `--preset 0-9`, default 9, about 139 MB for the 460 MB app) and writes `latest.yml` (SHA-512) next to
-`Pinniped-Setup-<version>-x64.exe`. `cargo` must run inside `electron/installer`: its
+`Pinniped-Setup-<version>-x64.exe`. `cargo` must run inside `crates/installer`: its
 `.cargo/config.toml` links the C runtime statically, and cargo reads that from the working
 directory.
 

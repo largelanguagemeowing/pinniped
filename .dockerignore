@@ -5,6 +5,7 @@
 .git
 dist
 electron/out
+crates/*/target
 .pw-browsers
 .playwright-cli
 playwright-report
