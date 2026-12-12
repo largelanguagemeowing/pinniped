@@ -1025,8 +1025,10 @@ export const Message = as<'div', MessageProps>(
     const handleDoubleClick: MouseEventHandler<HTMLDivElement> = useCallback(
       (evt) => {
         if (edit) return;
-        // Don't interfere with interactive elements
         const target = evt.target as HTMLElement;
+        // React also bubbles events here from pop-ups opened by the message (portals)
+        if (!evt.currentTarget.contains(target)) return;
+        // Don't interfere with interactive elements
         if (target.closest('a, button, input, textarea, [contenteditable]')) return;
         // Don't trigger reply when double-clicking directly on text (which
         // selects a word). Only fire on non-text areas like padding, avatar, etc.
