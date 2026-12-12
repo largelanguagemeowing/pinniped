@@ -27,7 +27,7 @@ buildNpmPackage {
       ]);
   };
 
-  npmDepsHash = "sha256-Nhwt0OJX2ec0jka4rUOegQxqq1NL5pI1snEFJml2nUk=";
+  npmDepsHash = "sha256-j/NhP7JBktOOGncb3svAEccBhX2sSbkzlcPY5Wg7IIw=";
 
   # electron's postinstall would try to download a binary in the sandbox.
   env.ELECTRON_SKIP_BINARY_DOWNLOAD = "1";
