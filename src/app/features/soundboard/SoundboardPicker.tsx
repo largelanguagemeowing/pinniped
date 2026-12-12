@@ -32,6 +32,7 @@ import { stopPropagation } from '../../utils/keyboard';
 import { VolumeSlider } from '../../components/slider';
 import * as css from './styles.css';
 import { useSoundPlayer } from './useSoundPlayer';
+import { SoundEmojiIcon } from './SoundEmojiIcon';
 
 type SoundTileProps = {
   sound: Sound;
@@ -52,7 +53,11 @@ function SoundTile({ sound, favorite, onPlay, onToggleFavorite }: SoundTileProps
         title={sound.name}
       >
         <Box alignItems="Center" gap="200" style={{ minWidth: 0 }}>
-          {sound.emoji && <Text size="T300">{sound.emoji}</Text>}
+          {sound.emoji && (
+            <Text size="T300">
+              <SoundEmojiIcon emoji={sound.emoji} />
+            </Text>
+          )}
           <Text size="B300" truncate>
             {sound.name}
           </Text>

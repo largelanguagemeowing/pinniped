@@ -19,7 +19,7 @@ export function UserSoundPack() {
   return (
     <Box direction="Column" gap="100">
       <Text size="L400">Soundboard</Text>
-      <SoundPackEditor pack={pack} canEdit onUpdate={handleUpdate} />
+      <SoundPackEditor pack={pack} canEdit imagePackRooms={[]} onUpdate={handleUpdate} />
     </Box>
   );
 }

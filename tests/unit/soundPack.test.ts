@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { SoundPack } from '../../src/app/plugins/sound-pack/SoundPack';
+import {
+  parseSoundEmoji,
+  SoundEmoji,
+  soundEmojiKey,
+  SoundPack,
+} from '../../src/app/plugins/sound-pack/SoundPack';
 import { newSoundId, withoutSound, withSound } from '../../src/app/plugins/sound-pack/utils';
 
 describe('SoundPack', () => {
@@ -18,12 +23,51 @@ describe('SoundPack', () => {
 
   it('falls back to the id for the name and builds unique keys', () => {
     expect(pack.sounds[0]).toMatchObject({ name: 'bonk', key: 'user/bonk', emoji: undefined });
-    expect(pack.sounds[1]).toMatchObject({ name: 'Zap', emoji: '⚡', duration: 1200 });
+    expect(pack.sounds[1]).toMatchObject({
+      name: 'Zap',
+      emoji: { kind: 'unicode', text: '⚡' },
+      duration: 1200,
+    });
     expect(pack.name).toBe('Mine');
   });
 
   it('is empty for no content', () => {
     expect(new SoundPack('x', {}).sounds).toEqual([]);
+  });
+});
+
+describe('sound emoji', () => {
+  it('reads an mxc URL as a custom emoji and anything else as text', () => {
+    expect(parseSoundEmoji('mxc://hs/blobcat')).toEqual({
+      kind: 'custom',
+      url: 'mxc://hs/blobcat',
+    });
+    expect(parseSoundEmoji('⚡')).toEqual({ kind: 'unicode', text: '⚡' });
+    expect(parseSoundEmoji('https://example.org/cat.png')).toEqual({
+      kind: 'unicode',
+      text: 'https://example.org/cat.png',
+    });
+  });
+
+  it('has none for an empty or non-string value', () => {
+    expect(parseSoundEmoji('')).toBeUndefined();
+    expect(parseSoundEmoji(undefined)).toBeUndefined();
+    expect(parseSoundEmoji({ url: 'mxc://hs/blobcat' })).toBeUndefined();
+  });
+
+  it('reads back what it stores', () => {
+    const emojis: SoundEmoji[] = [
+      { kind: 'custom', url: 'mxc://hs/blobcat' },
+      { kind: 'unicode', text: '🐱' },
+    ];
+    emojis.forEach((emoji) => expect(parseSoundEmoji(soundEmojiKey(emoji))).toEqual(emoji));
+  });
+
+  it('is parsed from a pack sound', () => {
+    const [sound] = new SoundPack('user', {
+      sounds: { meow: { url: 'mxc://hs/meow', emoji: 'mxc://hs/blobcat' } },
+    }).sounds;
+    expect(sound.emoji).toEqual({ kind: 'custom', url: 'mxc://hs/blobcat' });
   });
 });
 

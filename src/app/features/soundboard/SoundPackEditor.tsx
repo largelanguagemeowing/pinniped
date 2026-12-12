@@ -20,6 +20,7 @@ import {
   Text,
   color,
 } from 'folds';
+import { Room } from 'matrix-js-sdk';
 import { SequenceCard } from '../../components/sequence-card';
 import { SettingTile } from '../../components/setting-tile';
 import { SequenceCardStyle } from '../settings/styles.css';
@@ -27,6 +28,8 @@ import {
   readSoundFile,
   newSoundId,
   Sound,
+  SoundEmoji,
+  soundEmojiKey,
   SoundMode,
   SoundPack,
   SoundPackContent,
@@ -38,6 +41,7 @@ import {
 import { useMatrixClient } from '../../hooks/useMatrixClient';
 import { encryptFile } from '../../utils/matrix';
 import { EmojiPickerButton } from './EmojiPickerButton';
+import { SoundEmojiIcon } from './SoundEmojiIcon';
 import { useSoundBlobUrl } from './useSoundPlayer';
 
 const formatDuration = (ms?: number) => (ms === undefined ? '' : `${(ms / 1000).toFixed(1)} s`);
@@ -64,10 +68,16 @@ function ModeSwitch({ value, onChange }: ModeSwitchProps) {
 type SoundRowProps = {
   sound: Sound;
   canEdit: boolean;
-  onSave: (id: string, name: string, emoji: string, mode: SoundMode) => Promise<unknown>;
+  imagePackRooms: Room[];
+  onSave: (
+    id: string,
+    name: string,
+    emoji: SoundEmoji | undefined,
+    mode: SoundMode
+  ) => Promise<unknown>;
   onDelete: (id: string) => Promise<unknown>;
 };
-function SoundRow({ sound, canEdit, onSave, onDelete }: SoundRowProps) {
+function SoundRow({ sound, canEdit, imagePackRooms, onSave, onDelete }: SoundRowProps) {
   const getBlobUrl = useSoundBlobUrl();
   const [editing, setEditing] = useState(false);
   const [emoji, setEmoji] = useState(sound.emoji);
@@ -105,7 +115,7 @@ function SoundRow({ sound, canEdit, onSave, onDelete }: SoundRowProps) {
     setBusy(true);
     setError(undefined);
     try {
-      await onSave(sound.id, name, emoji ?? '', mode);
+      await onSave(sound.id, name, emoji, mode);
       setEditing(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Save failed.');
@@ -138,7 +148,7 @@ function SoundRow({ sound, canEdit, onSave, onDelete }: SoundRowProps) {
         <Box as="form" onSubmit={handleSave} gap="200" alignItems="End">
           <Box direction="Column" gap="100">
             <Text size="L400">Emoji</Text>
-            <EmojiPickerButton value={emoji} onChange={setEmoji} />
+            <EmojiPickerButton value={emoji} onChange={setEmoji} imagePackRooms={imagePackRooms} />
           </Box>
           <Box direction="Column" gap="100" grow="Yes">
             <Text size="L400">Name</Text>
@@ -177,7 +187,16 @@ function SoundRow({ sound, canEdit, onSave, onDelete }: SoundRowProps) {
 
   return (
     <SettingTile
-      title={`${sound.emoji ? `${sound.emoji} ` : ''}${sound.name}`}
+      title={
+        <>
+          {sound.emoji && (
+            <>
+              <SoundEmojiIcon emoji={sound.emoji} />{' '}
+            </>
+          )}
+          {sound.name}
+        </>
+      }
       description={`${formatDuration(sound.duration)}${
         sound.mode === 'cut'
           ? `${sound.duration === undefined ? '' : ' · '}Restarts when repeated`
@@ -231,15 +250,17 @@ function SoundRow({ sound, canEdit, onSave, onDelete }: SoundRowProps) {
 type SoundPackEditorProps = {
   pack: SoundPack;
   canEdit: boolean;
+  /** Rooms whose custom emoji can mark a sound, besides the user's own and global ones. */
+  imagePackRooms: Room[];
   /** Replaces the pack's stored content. */
   onUpdate: (content: SoundPackContent) => Promise<unknown>;
 };
 /** Lists a sound pack and, if editable, uploads, renames and deletes its sounds. */
-export function SoundPackEditor({ pack, canEdit, onUpdate }: SoundPackEditorProps) {
+export function SoundPackEditor({ pack, canEdit, imagePackRooms, onUpdate }: SoundPackEditorProps) {
   const mx = useMatrixClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File>();
-  const [newEmoji, setNewEmoji] = useState<string>();
+  const [newEmoji, setNewEmoji] = useState<SoundEmoji>();
   const [newMode, setNewMode] = useState<SoundMode>('add');
   // The chosen file's preview; its object URL lives exactly as long as the audio is the current one.
   const pendingPreview = useRef<{ audio: HTMLAudioElement; url: string }>(undefined);
@@ -308,7 +329,7 @@ export function SoundPackEditor({ pack, canEdit, onUpdate }: SoundPackEditorProp
         return withSound(content, id, {
           url,
           name,
-          emoji: newEmoji,
+          emoji: newEmoji && soundEmojiKey(newEmoji),
           mode: newMode === 'cut' ? 'cut' : undefined,
           info: { mimetype: file.type, size: file.size, duration },
           file: encrypted?.encInfo,
@@ -342,7 +363,7 @@ export function SoundPackEditor({ pack, canEdit, onUpdate }: SoundPackEditorProp
     audio.play().catch(finish);
   };
 
-  const handleSave = (id: string, name: string, emoji: string, mode: SoundMode) => {
+  const handleSave = (id: string, name: string, emoji: SoundEmoji | undefined, mode: SoundMode) => {
     if (!pack.content.sounds?.[id]) return Promise.resolve();
     return change((content) => {
       const current = content.sounds?.[id];
@@ -350,7 +371,7 @@ export function SoundPackEditor({ pack, canEdit, onUpdate }: SoundPackEditorProp
         ? withSound(content, id, {
             ...current,
             name,
-            emoji: emoji || undefined,
+            emoji: emoji && soundEmojiKey(emoji),
             mode: mode === 'cut' ? 'cut' : undefined,
           })
         : content;
@@ -374,6 +395,7 @@ export function SoundPackEditor({ pack, canEdit, onUpdate }: SoundPackEditorProp
           <SoundRow
             sound={sound}
             canEdit={canEdit}
+            imagePackRooms={imagePackRooms}
             onSave={handleSave}
             onDelete={(id) => change((content) => withoutSound(content, id))}
           />
@@ -396,7 +418,11 @@ export function SoundPackEditor({ pack, canEdit, onUpdate }: SoundPackEditorProp
             >
               <Box direction="Column" gap="100">
                 <Text size="L400">Emoji</Text>
-                <EmojiPickerButton value={newEmoji} onChange={setNewEmoji} />
+                <EmojiPickerButton
+                  value={newEmoji}
+                  onChange={setNewEmoji}
+                  imagePackRooms={imagePackRooms}
+                />
               </Box>
               <Box direction="Column" gap="100" grow="Yes">
                 <Text size="L400">Name</Text>

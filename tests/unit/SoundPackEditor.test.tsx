@@ -17,14 +17,25 @@ vi.mock('../../src/app/styles/ContainerColor.css', anyStyle);
 vi.mock('../../src/app/components/sequence-card/style.css', anyStyle);
 vi.mock('../../src/app/styles/Text.css', anyStyle);
 vi.mock('../../src/app/features/settings/styles.css', anyStyle);
+vi.mock('../../src/app/features/soundboard/styles.css', anyStyle);
 
-const client = vi.hoisted(() => ({}));
+const client = vi.hoisted(() => ({
+  mxcUrlToHttp: (mxc: string) => mxc.replace('mxc://', 'https://media.test/'),
+}));
 vi.mock('../../src/app/hooks/useMatrixClient', () => ({ useMatrixClient: () => client }));
 vi.mock('../../src/app/hooks/useMediaAuthentication', () => ({
   useMediaAuthentication: () => true,
 }));
-vi.mock('../../src/app/features/soundboard/EmojiPickerButton', () => ({
-  EmojiPickerButton: () => null,
+// the picker's own board; it records what the picker would be told about a pick
+type BoardProps = {
+  onEmojiSelect: (unicode: string) => void;
+  onCustomEmojiSelect: (mxc: string) => void;
+};
+const EmojiBoard = vi.hoisted(() => (_props: BoardProps) => null);
+vi.mock('../../src/app/components/emoji-board', () => ({ EmojiBoard }));
+vi.mock('folds', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('folds')>()),
+  PopOut: ({ content }: { content: React.ReactNode }) => content,
 }));
 
 const content: SoundPackContent = {
@@ -80,7 +91,12 @@ beforeEach(async () => {
   onUpdate.mockReset().mockResolvedValue(undefined);
   await act(async () => {
     renderer = create(
-      <SoundPackEditor pack={new SoundPack('user', content)} canEdit onUpdate={onUpdate} />
+      <SoundPackEditor
+        pack={new SoundPack('user', content)}
+        canEdit
+        imagePackRooms={[]}
+        onUpdate={onUpdate}
+      />
     );
   });
 });
@@ -130,5 +146,58 @@ describe('SoundPackEditor preview of a chosen file', () => {
 
     expect(live.size).toBe(0);
     renderer = create(<div />);
+  });
+});
+
+describe('SoundPackEditor emoji', () => {
+  // renames sound A with whatever the picker reports, and returns what is written
+  const saveA = async (pick: (board: BoardProps) => void) => {
+    await act(async () => buttons('Rename')[0].props.onClick());
+    // the first board and form are A's; the add-sound form has the others
+    const board = renderer.root.findAllByType(EmojiBoard)[0];
+    await act(async () => pick(board.props));
+    const [form] = renderer.root.findAllByType('form');
+    await act(async () =>
+      form.props.onSubmit({
+        preventDefault() {},
+        currentTarget: { elements: { namedItem: () => ({ value: 'A' }) } },
+      })
+    );
+    expect(onUpdate).toHaveBeenCalledTimes(1);
+    return onUpdate.mock.calls[0][0].sounds?.a;
+  };
+
+  it('stores a custom emoji as its mxc URL', async () => {
+    const sound = await saveA((board) => board.onCustomEmojiSelect('mxc://hs/blobcat'));
+    expect(sound?.emoji).toBe('mxc://hs/blobcat');
+  });
+
+  it('stores a unicode emoji as itself', async () => {
+    const sound = await saveA((board) => board.onEmojiSelect('🐱'));
+    expect(sound?.emoji).toBe('🐱');
+  });
+
+  it('does not store a pack image that is not Matrix media', async () => {
+    const sound = await saveA((board) => board.onCustomEmojiSelect('https://example.org/cat.png'));
+    expect(sound?.emoji).toBeUndefined();
+  });
+
+  it('shows a custom emoji as its image', async () => {
+    await act(async () => {
+      renderer.update(
+        <SoundPackEditor
+          pack={
+            new SoundPack('user', {
+              sounds: { a: { url: 'mxc://hs/a', name: 'A', emoji: 'mxc://hs/blobcat' } },
+            })
+          }
+          canEdit
+          imagePackRooms={[]}
+          onUpdate={onUpdate}
+        />
+      );
+    });
+    const images = renderer.root.findAllByType('img');
+    expect(images.map((img) => img.props.src)).toEqual(['https://media.test/hs/blobcat']);
   });
 });

@@ -19,7 +19,10 @@ export type PackSound = {
   /** mxc:// URL of the audio file. */
   url: string;
   name?: string;
-  /** A single emoji shown next to the name. */
+  /**
+   * Shown next to the name: a unicode emoji, or the mxc:// URL of a custom emoji's image (as in
+   * reaction keys).
+   */
   emoji?: string;
   /**
    * What playing the sound again while it still plays does: 'cut' starts it over from the
